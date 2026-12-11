@@ -183,7 +183,7 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({ bookings, activiti
     };
 
     return (
-        <div className="max-w-7xl mx-auto space-y-8 animate-in fade-in pb-24 px-2 sm:px-4">
+        <div className="w-full max-w-7xl mx-auto space-y-6 sm:space-y-8 animate-in fade-in pb-24 sm:px-4">
             
             {/* --- HEADER KPI (ORIGINAL PRESERVADO) --- */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -227,33 +227,33 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({ bookings, activiti
             {/* --- BARRA DE HERRAMIENTAS (ORIGINAL + REINICIO) --- */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {/* Exportar */}
-                <div className="bg-green-900/20 border border-green-500/30 p-4 rounded-xl flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-3">
-                        <div className="bg-green-500/20 p-2 rounded-lg text-green-400"><FileSpreadsheet size={24}/></div>
-                        <div>
-                            <h4 className="text-white font-bold text-sm">Reporte de Reservas</h4>
+                <div className="bg-green-900/20 border border-green-500/30 p-4 rounded-xl flex items-center justify-between gap-3 min-w-0">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <div className="bg-green-500/20 p-2 rounded-lg text-green-400 shrink-0"><FileSpreadsheet size={24}/></div>
+                        <div className="min-w-0">
+                            <h4 className="text-white font-bold text-sm truncate">Reporte de Reservas</h4>
                         </div>
                     </div>
                     <button 
                         onClick={handleExportCSV}
-                        className="bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-lg font-bold text-xs flex items-center gap-2 transition-colors active:scale-95 whitespace-nowrap"
+                        className="bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-lg font-bold text-xs flex items-center gap-2 transition-colors active:scale-95 whitespace-nowrap shrink-0"
                     >
                         <Download size={14}/> CSV
                     </button>
                 </div>
 
                 {/* Mantenimiento */}
-                <div className="bg-blue-900/20 border border-blue-500/30 p-4 rounded-xl flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-3">
-                        <div className="bg-blue-500/20 p-2 rounded-lg text-blue-400"><Archive size={24}/></div>
-                        <div>
-                            <h4 className="text-white font-bold text-sm">Optimización DB</h4>
+                <div className="bg-blue-900/20 border border-blue-500/30 p-4 rounded-xl flex items-center justify-between gap-3 min-w-0">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <div className="bg-blue-500/20 p-2 rounded-lg text-blue-400 shrink-0"><Archive size={24}/></div>
+                        <div className="min-w-0">
+                            <h4 className="text-white font-bold text-sm truncate">Optimización DB</h4>
                         </div>
                     </div>
                     <button 
                         onClick={handleRunMaintenance}
                         disabled={isMaintenanceRunning}
-                        className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-bold text-xs flex items-center gap-2 transition-colors disabled:opacity-50 active:scale-95 whitespace-nowrap"
+                        className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-bold text-xs flex items-center gap-2 transition-colors disabled:opacity-50 active:scale-95 whitespace-nowrap shrink-0"
                     >
                         <RefreshCw size={14} className={isMaintenanceRunning ? "animate-spin" : ""}/>
                         {isMaintenanceRunning ? "..." : "LIMPIAR"}
@@ -261,16 +261,16 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({ bookings, activiti
                 </div>
 
                 {/* Reinicio Financiero */}
-                <div className="bg-red-900/20 border border-red-500/30 p-4 rounded-xl flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-3">
-                        <div className="bg-red-500/20 p-2 rounded-lg text-red-400"><AlertTriangle size={24}/></div>
-                        <div>
-                            <h4 className="text-white font-bold text-sm uppercase">Puesta a Cero</h4>
+                <div className="bg-red-900/20 border border-red-500/30 p-4 rounded-xl flex items-center justify-between gap-3 min-w-0">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <div className="bg-red-500/20 p-2 rounded-lg text-red-400 shrink-0"><AlertTriangle size={24}/></div>
+                        <div className="min-w-0">
+                            <h4 className="text-white font-bold text-sm uppercase truncate">Puesta a Cero</h4>
                         </div>
                     </div>
                     <button 
                         onClick={handleResetFinances}
-                        className="bg-red-600 hover:bg-red-500 text-white px-4 py-2 rounded-lg font-bold text-xs transition-all active:scale-95 uppercase tracking-tighter"
+                        className="bg-red-600 hover:bg-red-500 text-white px-4 py-2 rounded-lg font-bold text-xs transition-all active:scale-95 uppercase tracking-tighter shrink-0"
                     >
                         REINICIAR
                     </button>
@@ -374,19 +374,19 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({ bookings, activiti
                     
                     {/* NUEVO: Auditoría de Turno Detallada */}
                     {selectedShiftDetails && (
-                        <div className="bg-slate-900/80 border-2 border-blue-500/40 rounded-2xl p-6 shadow-2xl animate-in zoom-in-95 duration-300 relative overflow-hidden">
+                        <div className="bg-slate-900/80 border-2 border-blue-500/40 rounded-2xl p-4 sm:p-6 shadow-2xl animate-in zoom-in-95 duration-300 relative overflow-hidden">
                             <div className="absolute top-0 right-0 p-8 opacity-5 pointer-events-none text-blue-500"><History size={120}/></div>
-                            <div className="flex justify-between items-start mb-6 relative z-10">
-                                <div>
-                                    <h3 className="text-white font-black text-xl flex items-center gap-2 uppercase tracking-tighter leading-none"><FileText className="text-blue-400" size={24}/> Auditoría de Turno</h3>
-                                    <p className="text-[10px] text-blue-300 font-bold uppercase tracking-widest mt-2">De: {new Date(selectedShiftDetails.openTime).toLocaleString()} | A: {new Date(selectedShiftDetails.closeTime).toLocaleString()}</p>
+                            <div className="flex justify-between items-start gap-3 mb-6 relative z-10">
+                                <div className="min-w-0">
+                                    <h3 className="text-white font-black text-lg sm:text-xl flex items-center gap-2 uppercase tracking-tighter leading-none"><FileText className="text-blue-400 shrink-0" size={22}/> Auditoría de Turno</h3>
+                                    <p className="text-[10px] text-blue-300 font-bold uppercase tracking-widest mt-2 break-words">De: {new Date(selectedShiftDetails.openTime).toLocaleString()} | A: {new Date(selectedShiftDetails.closeTime).toLocaleString()}</p>
                                 </div>
-                                <button onClick={() => setSelectedShiftId(null)} className="text-slate-400 hover:text-white p-2 hover:bg-white/10 rounded-full transition-all"><X size={20}/></button>
+                                <button onClick={() => setSelectedShiftId(null)} className="text-slate-400 hover:text-white p-2 hover:bg-white/10 rounded-full transition-all shrink-0"><X size={20}/></button>
                             </div>
-                            <div className="grid grid-cols-3 gap-4 mb-8 relative z-10">
-                                <div className="bg-slate-950/60 p-4 rounded-xl border border-white/5 text-center shadow-inner"><span className="text-[10px] text-slate-500 uppercase font-black tracking-widest">Ingresos</span><p className="text-xl font-black text-green-400 font-mono mt-1">{formatMoney(selectedShiftDetails.income)}</p></div>
-                                <div className="bg-slate-950/60 p-4 rounded-xl border border-white/5 text-center shadow-inner"><span className="text-[10px] text-slate-500 uppercase font-black tracking-widest">Gastos</span><p className="text-xl font-black text-red-400 font-mono mt-1">-{formatMoney(selectedShiftDetails.expenses)}</p></div>
-                                <div className="bg-slate-950/60 p-4 rounded-xl border border-white/5 text-center shadow-inner"><span className="text-[10px] text-slate-500 uppercase font-black tracking-widest">Neto</span><p className="text-xl font-black text-blue-400 font-mono mt-1">{formatMoney(selectedShiftDetails.income - selectedShiftDetails.expenses)}</p></div>
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-6 sm:mb-8 relative z-10">
+                                <div className="bg-slate-950/60 p-3.5 sm:p-4 rounded-xl border border-white/5 text-center shadow-inner min-w-0"><span className="text-[10px] text-slate-500 uppercase font-black tracking-widest">Ingresos</span><p className="text-lg sm:text-xl font-black text-green-400 font-mono mt-1 truncate">{formatMoney(selectedShiftDetails.income)}</p></div>
+                                <div className="bg-slate-950/60 p-3.5 sm:p-4 rounded-xl border border-white/5 text-center shadow-inner min-w-0"><span className="text-[10px] text-slate-500 uppercase font-black tracking-widest">Gastos</span><p className="text-lg sm:text-xl font-black text-red-400 font-mono mt-1 truncate">-{formatMoney(selectedShiftDetails.expenses)}</p></div>
+                                <div className="bg-slate-950/60 p-3.5 sm:p-4 rounded-xl border border-white/5 text-center shadow-inner min-w-0"><span className="text-[10px] text-slate-500 uppercase font-black tracking-widest">Neto</span><p className="text-lg sm:text-xl font-black text-blue-400 font-mono mt-1 truncate">{formatMoney(selectedShiftDetails.income - selectedShiftDetails.expenses)}</p></div>
                             </div>
                             <div className="space-y-4 relative z-10">
                                 <h4 className="text-white font-bold text-xs uppercase tracking-[0.2em] flex items-center gap-2">Detalle de Gastos en el periodo <div className="h-px bg-white/10 flex-1"></div></h4>
@@ -413,12 +413,12 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({ bookings, activiti
                     )}
 
                     {/* Gráfico de Balance (Original) */}
-                    <div className="bg-slate-900/60 backdrop-blur-md p-6 rounded-2xl border border-white/10 shadow-xl h-80">
+                    <div className="bg-slate-900/60 backdrop-blur-md p-4 sm:p-6 rounded-2xl border border-white/10 shadow-xl h-80">
                         <ResponsiveContainer width="100%" height="100%">
-                            <BarChart data={chartData} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
+                            <BarChart data={chartData} layout="vertical" margin={{ top: 5, right: 15, left: 0, bottom: 5 }}>
                                 <CartesianGrid strokeDasharray="3 3" stroke="#ffffff10" horizontal={false} />
                                 <XAxis type="number" stroke="#94a3b8" tickFormatter={(val) => `$${val/1000}k`} />
-                                <YAxis type="category" dataKey="name" stroke="#94a3b8" width={80} tick={{fill: 'white', fontSize: 11}} />
+                                <YAxis type="category" dataKey="name" stroke="#94a3b8" width={70} tick={{fill: 'white', fontSize: 11}} />
                                 <Tooltip 
                                     contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '12px' }} 
                                     itemStyle={{ color: '#fff', fontWeight: 'bold' }} 

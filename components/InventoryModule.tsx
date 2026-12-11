@@ -122,7 +122,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ products, conf
   });
 
   return (
-    <div className="space-y-4 animate-in slide-in-from-right-4 duration-500 pb-20 md:pb-0">
+    <div className="w-full space-y-4 animate-in slide-in-from-right-4 duration-500 pb-20 md:pb-0">
       <div className="bg-slate-900/60 p-4 rounded-xl border border-white/10 backdrop-blur-md shadow-xl flex flex-col md:flex-row gap-4 justify-between items-center sticky top-0 z-20">
         <div className="flex items-center gap-3 w-full md:w-auto">
              <div className="bg-blue-500/20 p-2 rounded-lg text-blue-400">
@@ -260,8 +260,8 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ products, conf
       </div>
 
       {isModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-              <div className="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-lg shadow-2xl relative overflow-hidden flex flex-col max-h-[90vh]">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+              <div className="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-lg shadow-2xl relative overflow-hidden flex flex-col max-h-[90dvh]">
                   <div className="p-5 border-b border-white/10 flex justify-between items-center bg-slate-900/50">
                       <h3 className="text-lg font-bold text-white">{editingProduct ? 'Editar Producto' : 'Nuevo Producto'}</h3>
                       <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-white p-2 rounded-lg hover:bg-white/5"><X size={20}/></button>

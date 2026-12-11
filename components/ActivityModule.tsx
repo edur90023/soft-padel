@@ -49,7 +49,7 @@ export const ActivityModule: React.FC<ActivityModuleProps> = ({ activities, conf
     }).sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
     return (
-        <div className="space-y-6 animate-in slide-in-from-right-4 duration-500 pb-20">
+        <div className="w-full space-y-6 animate-in slide-in-from-right-4 duration-500 pb-20">
             {/* Header */}
             <div className="bg-slate-900/60 p-4 rounded-xl border border-white/10 backdrop-blur-md shadow-xl flex flex-col md:flex-row gap-4 justify-between items-center sticky top-0 z-20">
                 <div className="flex items-center gap-3 w-full md:w-auto">
@@ -124,11 +124,11 @@ export const ActivityModule: React.FC<ActivityModuleProps> = ({ activities, conf
                                     </span>
                                 </div>
                                 
-                                <div className="flex justify-between items-start">
-                                    <p className="text-sm text-slate-200">{act.description}</p>
+                                <div className="flex flex-col sm:flex-row justify-between items-start gap-2">
+                                    <p className="text-sm text-slate-200 min-w-0 break-words">{act.description}</p>
                                     {/* CORRECCIÓN: Verificación segura de null/undefined */}
                                     {act.amount != null && (
-                                        <span className="font-mono font-bold text-white bg-white/5 px-2 py-1 rounded">
+                                        <span className="font-mono font-bold text-white bg-white/5 px-2 py-1 rounded shrink-0">
                                             ${formatMoney(act.amount)}
                                         </span>
                                     )}

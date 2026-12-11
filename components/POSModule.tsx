@@ -178,7 +178,7 @@ export const POSModule: React.FC<POSModuleProps> = ({ products, config, courts, 
   };
 
   return (
-    <div className="flex flex-col lg:flex-row lg:h-[calc(100dvh-100px)] gap-6 animate-in fade-in duration-500 pb-20 lg:pb-0">
+    <div className="w-full flex flex-col lg:flex-row lg:h-[calc(100dvh-100px)] gap-6 animate-in fade-in duration-500 pb-20 lg:pb-0">
       
       {/* Catálogo de Productos */}
       <div className="flex-1 flex flex-col bg-slate-900/60 backdrop-blur-md rounded-2xl border border-white/10 shadow-xl overflow-hidden">
@@ -328,8 +328,8 @@ export const POSModule: React.FC<POSModuleProps> = ({ products, config, courts, 
 
       {/* --- PAYMENT MODAL --- */}
       {paymentModal.isOpen && (
-          <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-in fade-in">
-              <div className="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-sm shadow-2xl p-6 relative">
+          <div className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-black/90 backdrop-blur-md animate-in fade-in">
+              <div className="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-sm shadow-2xl p-5 sm:p-6 relative max-h-[90dvh] overflow-y-auto">
                   <button onClick={() => setPaymentModal({ isOpen: false, type: null })} className="absolute right-4 top-4 text-slate-400 hover:text-white transition-colors"><X size={20}/></button>
                   
                   <div className="text-center mb-6">
@@ -391,7 +391,7 @@ export const POSModule: React.FC<POSModuleProps> = ({ products, config, courts, 
                           <div className="bg-slate-800/50 p-4 rounded-xl border border-white/5 text-center">
                               <p className="text-[10px] text-slate-500 uppercase font-black tracking-widest mb-1">Alias / CBU</p>
                               <div className="flex items-center justify-center gap-2">
-                                  <span className="text-xl font-mono text-white font-black tracking-wider select-all">
+                                  <span className="text-lg sm:text-xl font-mono text-white font-black tracking-wider select-all break-all">
                                       {config.mpAlias || 'SIN ALIAS'}
                                   </span>
                                   <button onClick={() => navigator.clipboard.writeText(config.mpAlias || '')} className="text-slate-400 hover:text-white p-1 transition-colors" title="Copiar"><Copy size={14}/></button>

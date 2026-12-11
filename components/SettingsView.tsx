@@ -64,8 +64,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
     const [editingUser, setEditingUser] = useState<User | null>(null);
     const [userForm, setUserForm] = useState<User>({ id: '', name: '', username: '', password: '', role: 'OPERATOR' });
 
-    // --- ESTADOS PARA EL RANKING ---
+    // --- ESTADOS PARA EL RANKING Y HORARIO MÓVIL ---
     const [playerForm, setPlayerForm] = useState<Partial<TournamentPlayer>>({ name: '', points: 0, matchesPlayed: 0, category: '' });
+    const [selectedScheduleDay, setSelectedScheduleDay] = useState<number>(0);
 
     const handleAdImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -242,10 +243,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
     };
 
     return (
-        <div className="max-w-6xl mx-auto space-y-6 pb-24 animate-in fade-in">
-            <div className="bg-slate-900/60 backdrop-blur-md p-6 rounded-2xl border border-white/10 flex flex-col md:flex-row justify-between items-center gap-4">
-                <div><h2 className="text-2xl font-bold text-white flex items-center gap-2"><Settings className="text-blue-400" /> Configuración</h2></div>
-                <div className="flex bg-slate-800/50 p-1 rounded-lg border border-white/5 overflow-x-auto max-w-full">
+        <div className="w-full max-w-6xl mx-auto space-y-4 sm:space-y-6 pb-24 animate-in fade-in">
+            <div className="bg-slate-900/60 backdrop-blur-md p-4 sm:p-6 rounded-2xl border border-white/10 flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-4">
+                <div><h2 className="text-xl sm:text-2xl font-bold text-white flex items-center gap-2"><Settings className="text-blue-400 shrink-0" /> Configuración</h2></div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:flex lg:flex-wrap gap-1.5 bg-slate-800/50 p-1.5 rounded-xl border border-white/5 w-full lg:w-auto">
                     {[
                         { id: 'general', label: 'General', icon: LayoutGrid }, 
                         { id: 'courts', label: 'Canchas', icon: Activity }, 
@@ -259,15 +260,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
                         <button 
                             key={tab.id} 
                             onClick={() => setActiveTab(tab.id as any)} 
-                            className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors whitespace-nowrap ${activeTab === tab.id ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}
+                            className={`flex items-center justify-center lg:justify-start gap-2 px-3 py-2.5 lg:py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap min-w-0 ${activeTab === tab.id ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}
                         >
-                            <tab.icon size={16}/> {tab.label}
+                            <tab.icon size={16} className="shrink-0"/> <span className="truncate">{tab.label}</span>
                         </button>
                     ))}
                 </div>
             </div>
 
-            <div className="bg-slate-900/60 backdrop-blur-md p-8 rounded-2xl border border-white/10 min-h-[500px]">
+            <div className="bg-slate-900/60 backdrop-blur-md p-4 sm:p-6 md:p-8 rounded-2xl border border-white/10 min-h-[420px] sm:min-h-[500px] w-full">
                 {activeTab === 'general' && (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-8 animate-in fade-in">
                         <div className="space-y-6">
@@ -346,20 +347,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
                 {activeTab === 'courts' && (
                     <div className="space-y-6 animate-in fade-in">
                         {/* Aviso y selector de fraccionamiento */}
-                        <div className="bg-blue-500/10 border border-blue-500/25 p-5 rounded-2xl space-y-4">
+                        <div className="bg-blue-500/10 border border-blue-500/25 p-4 sm:p-5 rounded-2xl space-y-4">
                             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                                <div className="flex items-start gap-3">
+                                <div className="flex items-start gap-3 min-w-0">
                                     <div className="bg-blue-500/20 p-2.5 rounded-xl text-blue-400 shrink-0 mt-0.5">
                                         <Clock size={20}/>
                                     </div>
-                                    <div>
+                                    <div className="min-w-0">
                                         <h4 className="text-white font-bold text-sm uppercase tracking-wide">Fraccionamiento de Tarifa Base</h4>
                                         <p className="text-xs text-slate-300 mt-1 leading-relaxed">
                                             Usa <strong className="text-white">cada 30 min</strong> para cubrir sin errores tanto turnos de <strong className="text-white">1 hora (2 bloques)</strong> como de <strong className="text-white">1h 30m (3 bloques)</strong>. Actualmente cada precio cargado equivale a <strong className="text-blue-300">{priceUnit} minutos</strong>.
                                         </p>
                                     </div>
                                 </div>
-                                <div className="grid grid-cols-3 gap-2 shrink-0">
+                                <div className="grid grid-cols-3 gap-2 w-full md:w-auto shrink-0">
                                     {([
                                         { unit: 30 as PriceUnitMinutes, title: '30 min', sub: 'Recomendado' },
                                         { unit: 60 as PriceUnitMinutes, title: '60 min', sub: '1 hora' },
@@ -369,19 +370,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
                                             key={opt.unit}
                                             type="button"
                                             onClick={() => handlePriceUnitChange(opt.unit)}
-                                            className={`px-3 py-2 rounded-xl border text-center transition-all ${priceUnit === opt.unit ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20' : 'bg-slate-900/70 border-white/10 text-slate-400 hover:text-white hover:bg-slate-800'}`}
+                                            className={`px-2 sm:px-3 py-2 rounded-xl border text-center transition-all ${priceUnit === opt.unit ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20' : 'bg-slate-900/70 border-white/10 text-slate-400 hover:text-white hover:bg-slate-800'}`}
                                         >
                                             <div className="text-xs font-black">{opt.title}</div>
-                                            <div className="text-[10px] opacity-80">{opt.sub}</div>
+                                            <div className="text-[10px] opacity-80 truncate">{opt.sub}</div>
                                         </button>
                                     ))}
                                 </div>
                             </div>
                         </div>
 
-                        <div className="flex gap-2">
-                            <input type="text" value={newCourtName} onChange={e => setNewCourtName(e.target.value)} placeholder="Nombre nueva cancha..." className="flex-1 bg-slate-800 border border-white/10 rounded-xl px-4 text-white focus:ring-2 focus:ring-blue-500"/>
-                            <button onClick={handleAddCourt} disabled={!newCourtName} className="bg-blue-600 hover:bg-blue-500 text-white px-6 rounded-xl font-bold flex items-center gap-2"><Plus size={18}/> Crear</button>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                            <input type="text" value={newCourtName} onChange={e => setNewCourtName(e.target.value)} placeholder="Nombre nueva cancha..." className="flex-1 min-w-0 bg-slate-800 border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-2 focus:ring-blue-500"/>
+                            <button onClick={handleAddCourt} disabled={!newCourtName} className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-6 py-3 rounded-xl font-bold flex items-center justify-center gap-2 shrink-0"><Plus size={18}/> Crear</button>
                         </div>
                         <div className="grid gap-4">
                             {courts.map(c => {
@@ -389,17 +390,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
                                 const price90 = calculateCourtPrice(c.basePrice, 90, priceUnit);
                                 return (
                                 <div key={c.id} className="bg-slate-800/50 p-4 rounded-xl border border-white/5 flex flex-col md:flex-row items-center gap-4 hover:border-white/20 transition-all">
-                                    <div className={`w-2 h-full min-h-[50px] rounded-full ${c.status === 'AVAILABLE' ? 'bg-green-500' : 'bg-yellow-500'}`}></div>
-                                    <div className="flex-1 w-full text-center md:text-left">
-                                        <h4 className="font-bold text-white text-lg">{c.name}</h4>
-                                        <div className="flex flex-wrap gap-2 justify-center md:justify-start mt-1 text-xs">
+                                    <div className={`w-full h-1.5 md:w-2 md:h-auto md:self-stretch rounded-full shrink-0 ${c.status === 'AVAILABLE' ? 'bg-green-500' : 'bg-yellow-500'}`}></div>
+                                    <div className="flex-1 min-w-0 w-full text-center md:text-left">
+                                        <h4 className="font-bold text-white text-lg truncate">{c.name}</h4>
+                                        <div className="flex flex-wrap gap-2 justify-center md:justify-start mt-1.5 text-xs">
                                             <span className="bg-white/10 px-2 py-0.5 rounded text-slate-300">{c.type === 'Indoor' ? 'Techada' : 'Descubierta'}</span>
                                             <span className="text-green-400 font-mono border border-green-500/30 px-2 py-0.5 rounded bg-green-500/10">${c.basePrice.toLocaleString()} / {priceUnit}m</span>
                                             <span className="text-slate-300 font-mono border border-white/10 px-2 py-0.5 rounded bg-slate-900/60">1h: ${price60.toLocaleString()}</span>
                                             <span className="text-slate-300 font-mono border border-white/10 px-2 py-0.5 rounded bg-slate-900/60">1h30: ${price90.toLocaleString()}</span>
                                         </div>
                                     </div>
-                                    <div className="flex gap-2">
+                                    <div className="flex flex-wrap justify-center md:justify-end gap-2 w-full md:w-auto shrink-0">
                                         <button onClick={() => toggleCourtStatus(c.id)} className={`px-3 py-2 rounded-lg text-xs font-bold border transition-colors ${c.status === 'AVAILABLE' ? 'border-green-500/30 text-green-400 hover:bg-green-500/10' : 'border-yellow-500/30 text-yellow-400 hover:bg-yellow-500/10'}`}>{c.status === 'AVAILABLE' ? 'DISPONIBLE' : 'MANTENIMIENTO'}</button>
                                         <button onClick={() => setEditingCourt(c)} className="p-2 bg-blue-500/10 text-blue-400 rounded-lg hover:bg-blue-500/20"><Edit2 size={18}/></button>
                                         <button onClick={() => handleDeleteCourt(c.id)} className="p-2 bg-red-500/10 text-red-400 rounded-lg hover:bg-red-500/20"><Trash2 size={18}/></button>
@@ -413,9 +414,49 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
 
                 {activeTab === 'schedule' && (
                     <div className="space-y-6 animate-in fade-in">
-                        <div className="bg-slate-800/50 p-6 rounded-xl border border-white/5">
+                        <div className="bg-slate-800/50 p-4 sm:p-6 rounded-xl border border-white/5">
                             <h3 className="text-white font-bold text-lg mb-4 flex items-center gap-2"><Calendar size={20}/> Grilla de Disponibilidad</h3>
-                            <div className="overflow-x-auto pb-4">
+
+                            {/* Vista Móvil: Día por día sin scroll horizontal */}
+                            <div className="md:hidden space-y-4">
+                                <div className="grid grid-cols-7 gap-1">
+                                    {['Lun', 'Mar', 'Mie', 'Jue', 'Vie', 'Sab', 'Dom'].map((day, dIndex) => (
+                                        <button
+                                            key={day}
+                                            type="button"
+                                            onClick={() => setSelectedScheduleDay(dIndex)}
+                                            className={`py-2 rounded-lg text-[11px] font-bold uppercase transition-colors ${selectedScheduleDay === dIndex ? 'bg-blue-600 text-white shadow' : 'bg-slate-900/70 text-slate-400 hover:text-white border border-white/5'}`}
+                                        >
+                                            {day}
+                                        </button>
+                                    ))}
+                                </div>
+                                <p className="text-[11px] text-slate-400">Toca cada hora para habilitar o cerrar turnos del día seleccionado.</p>
+                                <div className="grid grid-cols-4 gap-2">
+                                    {Array.from({length: 24}, (_, h) => {
+                                        const daySchedule = config.schedule && config.schedule[selectedScheduleDay] ? config.schedule[selectedScheduleDay] : Array(24).fill(false);
+                                        const isOpen = daySchedule[h];
+                                        return (
+                                            <button
+                                                key={h}
+                                                type="button"
+                                                onClick={() => {
+                                                    const newSchedule = config.schedule ? config.schedule.map(row => [...row]) : Array(7).fill(null).map(() => Array(24).fill(false));
+                                                    if (!newSchedule[selectedScheduleDay]) newSchedule[selectedScheduleDay] = Array(24).fill(false);
+                                                    newSchedule[selectedScheduleDay][h] = !newSchedule[selectedScheduleDay][h];
+                                                    onUpdateConfig({...config, schedule: newSchedule});
+                                                }}
+                                                className={`py-2.5 rounded-lg text-xs font-mono font-bold border transition-all ${isOpen ? 'bg-blue-600 border-blue-400 text-white shadow' : 'bg-slate-900/80 border-white/10 text-slate-500'}`}
+                                            >
+                                                {h.toString().padStart(2, '0')}:00
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            {/* Vista Escritorio: Matriz completa */}
+                            <div className="hidden md:block overflow-x-auto pb-4">
                                 <div className="min-w-[1000px]">
                                     <div className="flex mb-2">
                                         <div className="w-24 shrink-0"></div>
@@ -434,7 +475,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
                                                         <button 
                                                             key={h} 
                                                             onClick={() => { 
-                                                                const newSchedule = config.schedule ? [...config.schedule] : Array(7).fill(null).map(() => Array(24).fill(false)); 
+                                                                const newSchedule = config.schedule ? config.schedule.map(row => [...row]) : Array(7).fill(null).map(() => Array(24).fill(false)); 
                                                                 if (!newSchedule[dIndex]) newSchedule[dIndex] = Array(24).fill(false); 
                                                                 newSchedule[dIndex][h] = !newSchedule[dIndex][h]; 
                                                                 onUpdateConfig({...config, schedule: newSchedule}); 
@@ -454,22 +495,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
 
                 {activeTab === 'users' && (
                     <div className="space-y-6 animate-in fade-in">
-                        <div className="flex justify-between items-center mb-6">
+                        <div className="flex flex-wrap justify-between items-center gap-3 mb-4 sm:mb-6">
                             <h3 className="text-white font-bold text-lg">Personal Autorizado</h3>
-                            <button onClick={() => { setEditingUser(null); setUserForm({ id: `u${Date.now()}`, name: '', username: '', password: '', role: 'OPERATOR' }); }} className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-bold flex items-center gap-2 text-sm shadow-lg shadow-blue-600/20"><Plus size={16}/> Crear Usuario</button>
+                            <button onClick={() => { setEditingUser(null); setUserForm({ id: `u${Date.now()}`, name: '', username: '', password: '', role: 'OPERATOR' }); }} className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-bold flex items-center gap-2 text-sm shadow-lg shadow-blue-600/20 shrink-0"><Plus size={16}/> Crear Usuario</button>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                             {users.map(u => (
-                                <div key={u.id} className="bg-slate-800/50 p-4 rounded-xl border border-white/5 flex flex-col gap-3">
-                                    <div className="flex justify-between items-start">
-                                        <div className="flex items-center gap-3">
-                                            <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-bold ${u.role === 'ADMIN' ? 'bg-purple-600' : 'bg-blue-600'}`}>{u.name.charAt(0).toUpperCase()}</div>
-                                            <div>
-                                                <h4 className="font-bold text-white leading-tight">{u.name}</h4>
-                                                <p className="text-xs text-slate-400">@{u.username}</p>
+                                <div key={u.id} className="bg-slate-800/50 p-4 rounded-xl border border-white/5 flex flex-col gap-3 min-w-0">
+                                    <div className="flex justify-between items-start gap-2">
+                                        <div className="flex items-center gap-3 min-w-0">
+                                            <div className={`w-10 h-10 rounded-full shrink-0 flex items-center justify-center text-white font-bold ${u.role === 'ADMIN' ? 'bg-purple-600' : 'bg-blue-600'}`}>{u.name.charAt(0).toUpperCase()}</div>
+                                            <div className="min-w-0">
+                                                <h4 className="font-bold text-white leading-tight truncate">{u.name}</h4>
+                                                <p className="text-xs text-slate-400 truncate">@{u.username}</p>
                                             </div>
                                         </div>
-                                        <span className="text-[10px] font-bold px-2 py-1 rounded border border-white/10 text-slate-400">{u.role}</span>
+                                        <span className="text-[10px] font-bold px-2 py-1 rounded border border-white/10 text-slate-400 shrink-0">{u.role}</span>
                                     </div>
                                     <div className="flex gap-2 mt-2">
                                         <button onClick={() => { setEditingUser(u); setUserForm(u); }} className="flex-1 py-1.5 text-xs font-bold text-blue-300 bg-blue-500/10 rounded">Editar</button>
@@ -483,7 +524,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
 
                 {activeTab === 'ads' && (
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-in fade-in">
-                        <div className="lg:col-span-1 bg-slate-800/50 p-6 rounded-xl border border-white/5 space-y-4 h-fit">
+                        <div className="lg:col-span-1 bg-slate-800/50 p-4 sm:p-6 rounded-xl border border-white/5 space-y-4 h-fit">
                             <h3 className="text-white font-bold text-lg mb-2 flex items-center gap-2">{editingAd ? <Edit2 size={18}/> : <Plus size={18}/>} {editingAd ? 'Editar Banner' : 'Nuevo Banner'}</h3>
                             <div>
                                 <label className="block text-slate-400 text-xs font-bold uppercase mb-1">Enlace URL</label>
@@ -502,16 +543,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
                             </div>
                         </div>
                         <div className="lg:col-span-2 space-y-4">
-                            <div className="bg-slate-800/30 p-4 rounded-xl border border-white/5 flex justify-between items-center">
-                                <span className="text-white font-bold">Intervalo de Rotación (seg)</span>
+                            <div className="bg-slate-800/30 p-4 rounded-xl border border-white/5 flex flex-wrap justify-between items-center gap-3">
+                                <span className="text-white font-bold text-sm sm:text-base">Intervalo de Rotación (seg)</span>
                                 <input type="number" min="2" value={config.adRotationInterval || 5} onChange={(e) => onUpdateConfig({...config, adRotationInterval: parseInt(e.target.value, 10) || 5})} className="w-16 bg-slate-900 border border-white/10 rounded p-2 text-center text-white"/>
                             </div>
                             <div className="space-y-3">
                                 {config.ads.map((ad, i) => (
-                                    <div key={ad.id} className="bg-slate-800/50 p-3 rounded-xl flex items-center gap-4">
-                                        <div className="w-20 h-12 bg-slate-900 rounded overflow-hidden"><img src={ad.imageUrl} className="w-full h-full object-cover"/></div>
-                                        <div className="flex-1"><p className="text-white font-bold text-sm">Banner {i+1}</p></div>
-                                        <div className="flex gap-2">
+                                    <div key={ad.id} className="bg-slate-800/50 p-3 rounded-xl flex items-center gap-3 sm:gap-4">
+                                        <div className="w-16 sm:w-20 h-12 bg-slate-900 rounded overflow-hidden shrink-0"><img src={ad.imageUrl} className="w-full h-full object-cover"/></div>
+                                        <div className="flex-1 min-w-0"><p className="text-white font-bold text-sm truncate">Banner {i+1}</p></div>
+                                        <div className="flex gap-2 shrink-0">
                                             <button onClick={() => toggleAdStatus(ad.id)} className={`p-2 rounded ${ad.isActive ? 'text-green-400 bg-green-500/10' : 'text-slate-500 bg-slate-700/50'}`}>{ad.isActive ? <Eye size={16}/> : <EyeOff size={16}/>}</button>
                                             <button onClick={() => handleDeleteAd(ad.id)} className="p-2 text-red-400 bg-red-500/10 rounded"><Trash2 size={16}/></button>
                                         </div>
@@ -524,13 +565,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
                 
                 {activeTab === 'promos' && (
                     <div className="max-w-2xl mx-auto space-y-6 animate-in fade-in">
-                        <div className="bg-slate-800/50 p-6 rounded-2xl border border-white/5 space-y-6">
-                            <div className="flex items-center justify-between">
-                                <div>
-                                    <h4 className="text-white font-bold text-lg">Promo "Turno Largo" (2hs)</h4>
+                        <div className="bg-slate-800/50 p-4 sm:p-6 rounded-2xl border border-white/5 space-y-6">
+                            <div className="flex items-center justify-between gap-4">
+                                <div className="min-w-0">
+                                    <h4 className="text-white font-bold text-base sm:text-lg">Promo "Turno Largo" (2hs)</h4>
                                     <p className="text-xs text-slate-400">Descuento automático al reservar 4 bloques consecutivos de 30 min (120 min).</p>
                                 </div>
-                                <button onClick={() => onUpdateConfig({...config, promoActive: !config.promoActive})} className={`w-12 h-6 rounded-full transition-colors relative ${config.promoActive ? 'bg-green-500' : 'bg-slate-700'}`}>
+                                <button onClick={() => onUpdateConfig({...config, promoActive: !config.promoActive})} className={`w-12 h-6 shrink-0 rounded-full transition-colors relative ${config.promoActive ? 'bg-green-500' : 'bg-slate-700'}`}>
                                     <div className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-transform ${config.promoActive ? 'left-7' : 'left-1'}`}></div>
                                 </button>
                             </div>
@@ -558,15 +599,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
 
                 {/* --- NUEVAS SECCIONES --- */}
                 {activeTab === 'gallery' && (
-                    <div className="animate-in fade-in space-y-8">
-                        <div className="flex justify-between items-center">
+                    <div className="animate-in fade-in space-y-6 sm:space-y-8">
+                        <div className="flex flex-wrap justify-between items-center gap-3">
                             <h3 className="text-white font-bold text-lg uppercase italic tracking-tighter">Galería de Fotos</h3>
-                            <label className="bg-blue-600 hover:bg-blue-500 text-white px-6 py-3 rounded-2xl font-black uppercase text-xs cursor-pointer flex items-center gap-2 transition-all active:scale-95 shadow-xl shadow-blue-900/20">
+                            <label className="bg-blue-600 hover:bg-blue-500 text-white px-4 sm:px-6 py-2.5 sm:py-3 rounded-2xl font-black uppercase text-xs cursor-pointer flex items-center gap-2 transition-all active:scale-95 shadow-xl shadow-blue-900/20 shrink-0">
                                 <Plus size={18}/> Añadir Foto 
                                 <input type="file" className="hidden" accept="image/*" onChange={handleAddPhoto}/>
                             </label>
                         </div>
-                        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
                             {config.gallery?.map((img, i) => (
                                 <div key={i} className="aspect-video rounded-2xl overflow-hidden border border-white/10 group relative bg-slate-900">
                                     <img src={img} className="w-full h-full object-cover"/>
@@ -581,13 +622,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
 
                 {activeTab === 'ranking' && (
                     <div className="space-y-6 animate-in fade-in">
-                        <div className="bg-slate-800/50 p-6 rounded-2xl border border-white/5">
-                            <h3 className="text-white font-bold text-lg mb-4 flex items-center gap-2"><Trophy size={20} className="text-yellow-500"/> Agregar Jugador al Ranking</h3>
-                            <div className="grid grid-cols-1 md:grid-cols-6 gap-4">
-                                <div className="md:col-span-2">
+                        <div className="bg-slate-800/50 p-4 sm:p-6 rounded-2xl border border-white/5">
+                            <h3 className="text-white font-bold text-base sm:text-lg mb-4 flex items-center gap-2"><Trophy size={20} className="text-yellow-500 shrink-0"/> Agregar Jugador al Ranking</h3>
+                            <div className="grid grid-cols-2 md:grid-cols-6 gap-3 sm:gap-4">
+                                <div className="col-span-2">
                                     <input type="text" placeholder="Nombre Jugador" value={playerForm.name} onChange={e => setPlayerForm({...playerForm, name: e.target.value})} className="w-full bg-slate-900 border border-white/10 rounded-xl p-3 text-white text-sm outline-none focus:ring-2 focus:ring-blue-500"/>
                                 </div>
-                                <div className="md:col-span-1">
+                                <div className="col-span-2 md:col-span-1">
                                     <input type="text" placeholder="Cat. (Ej: 7ma)" value={playerForm.category || ''} onChange={e => setPlayerForm({...playerForm, category: e.target.value})} className="w-full bg-slate-900 border border-white/10 rounded-xl p-3 text-white text-sm outline-none focus:ring-2 focus:ring-blue-500 uppercase"/>
                                 </div>
                                 <div>
@@ -596,56 +637,62 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
                                 <div>
                                     <input type="number" placeholder="Partidos" value={playerForm.matchesPlayed || ''} onChange={e => setPlayerForm({...playerForm, matchesPlayed: parseInt(e.target.value, 10) || 0})} className="w-full bg-slate-900 border border-white/10 rounded-xl p-3 text-white text-sm outline-none focus:ring-2 focus:ring-blue-500"/>
                                 </div>
-                                <button onClick={handleAddPlayer} disabled={!playerForm.name || !playerForm.category} className="bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-black uppercase text-xs disabled:opacity-50 transition-colors">
+                                <button onClick={handleAddPlayer} disabled={!playerForm.name || !playerForm.category} className="col-span-2 md:col-span-1 py-3 md:py-0 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-black uppercase text-xs disabled:opacity-50 transition-colors">
                                     Agregar
                                 </button>
                             </div>
                         </div>
 
                         <div className="bg-slate-900/60 rounded-2xl border border-white/10 overflow-hidden shadow-lg">
-                            <table className="w-full text-left">
-                                <thead className="bg-white/5 text-[10px] font-black uppercase text-slate-400 tracking-widest border-b border-white/5">
-                                    <tr>
-                                        <th className="p-4">Jugador</th>
-                                        <th className="p-4 text-center">Partidos</th>
-                                        <th className="p-4 text-center text-yellow-500">Puntos</th>
-                                        <th className="p-4 text-right">Acciones</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-white/5">
-                                    {config.tournamentRanking && config.tournamentRanking.length > 0 ? (
-                                        [...config.tournamentRanking].sort((a,b) => b.points - a.points).map((p, i) => (
-                                            <tr key={p.id} className="hover:bg-white/5 transition-colors">
-                                                <td className="p-4">
-                                                    <div className="flex items-center gap-3">
-                                                        <span className="font-bold text-slate-500 w-6">#{i+1}</span>
-                                                        <span className="font-bold text-white uppercase italic">{p.name}</span>
-                                                        <span className="text-[10px] text-blue-400 bg-blue-500/10 border border-blue-500/20 px-2 py-0.5 rounded font-black uppercase tracking-widest">Cat. {p.category}</span>
-                                                    </div>
-                                                </td>
-                                                <td className="p-4 text-center text-slate-400 font-mono">{p.matchesPlayed}</td>
-                                                <td className="p-4 text-center font-mono font-bold text-yellow-400">{p.points}</td>
-                                                <td className="p-4 text-right">
-                                                    <button onClick={() => onUpdateConfig({ ...config, tournamentRanking: (config.tournamentRanking || []).filter(x => x.id !== p.id) })} className="p-2 text-slate-500 hover:text-red-400 transition-colors rounded-lg hover:bg-red-500/10">
-                                                        <Trash2 size={16}/>
-                                                    </button>
-                                                </td>
-                                            </tr>
-                                        ))
-                                    ) : (
-                                        <tr><td colSpan={4} className="p-8 text-center text-slate-500 italic">No hay jugadores en el ranking.</td></tr>
-                                    )}
-                                </tbody>
-                            </table>
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left">
+                                    <thead className="bg-white/5 text-[10px] font-black uppercase text-slate-400 tracking-widest border-b border-white/5">
+                                        <tr>
+                                            <th className="p-3 sm:p-4">Jugador</th>
+                                            <th className="p-3 sm:p-4 text-center hidden sm:table-cell">Partidos</th>
+                                            <th className="p-3 sm:p-4 text-center text-yellow-500">Puntos</th>
+                                            <th className="p-3 sm:p-4 text-right">Acciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-white/5">
+                                        {config.tournamentRanking && config.tournamentRanking.length > 0 ? (
+                                            [...config.tournamentRanking].sort((a,b) => b.points - a.points).map((p, i) => (
+                                                <tr key={p.id} className="hover:bg-white/5 transition-colors">
+                                                    <td className="p-3 sm:p-4">
+                                                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-3">
+                                                            <span className="font-bold text-slate-500 text-xs sm:text-sm">#{i+1}</span>
+                                                            <span className="font-bold text-white uppercase italic text-sm sm:text-base break-words">{p.name}</span>
+                                                            <span className="text-[10px] text-blue-400 bg-blue-500/10 border border-blue-500/20 px-2 py-0.5 rounded font-black uppercase tracking-widest whitespace-nowrap">Cat. {p.category}</span>
+                                                            <span className="sm:hidden text-[10px] text-slate-400 font-mono">({p.matchesPlayed} PJ)</span>
+                                                        </div>
+                                                    </td>
+                                                    <td className="p-3 sm:p-4 text-center text-slate-400 font-mono hidden sm:table-cell">{p.matchesPlayed}</td>
+                                                    <td className="p-3 sm:p-4 text-center font-mono font-bold text-yellow-400">{p.points}</td>
+                                                    <td className="p-3 sm:p-4 text-right">
+                                                        <button onClick={() => onUpdateConfig({ ...config, tournamentRanking: (config.tournamentRanking || []).filter(x => x.id !== p.id) })} className="p-2 text-slate-500 hover:text-red-400 transition-colors rounded-lg hover:bg-red-500/10">
+                                                            <Trash2 size={16}/>
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            ))
+                                        ) : (
+                                            <tr><td colSpan={4} className="p-8 text-center text-slate-500 italic">No hay jugadores en el ranking.</td></tr>
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
                 )}
             </div>
 
             {editingCourt && (
-                <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
-                    <div className="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-lg shadow-2xl p-6 max-h-[90vh] overflow-y-auto">
-                        <h3 className="text-xl font-bold text-white mb-4">Editar {editingCourt.name}</h3>
+                <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
+                    <div className="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-lg shadow-2xl p-4 sm:p-6 max-h-[90dvh] overflow-y-auto">
+                        <div className="flex items-center justify-between gap-2 mb-4">
+                            <h3 className="text-lg sm:text-xl font-bold text-white truncate">Editar {editingCourt.name}</h3>
+                            <button onClick={() => setEditingCourt(null)} className="text-slate-400 hover:text-white p-1 shrink-0"><X size={20}/></button>
+                        </div>
                         <div className="space-y-4">
                             <div className="bg-amber-500/10 border border-amber-500/25 rounded-xl p-3 flex items-start gap-2.5 text-xs text-amber-200">
                                 <AlertTriangle size={16} className="text-amber-400 shrink-0 mt-0.5"/>
@@ -653,14 +700,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
                                     <strong className="text-white">Aviso al Administrador:</strong> Ingresá el valor correspondiente a <strong className="text-white">{priceUnit} minutos</strong>. El sistema multiplica proporcionalmente según los bloques de 30 min elegidos (1 hora o 1h 30m).
                                 </span>
                             </div>
-                            <div className="grid grid-cols-2 gap-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                                 <div><label className="text-xs text-slate-400 block mb-1">Nombre</label><input type="text" value={editingCourt.name} onChange={e => setEditingCourt({...editingCourt, name: e.target.value})} className="w-full bg-slate-800 border border-white/10 rounded-lg p-3 text-white"/></div>
                                 <div><label className="text-xs text-slate-400 block mb-1">Tipo</label><select value={editingCourt.type} onChange={e => setEditingCourt({...editingCourt, type: e.target.value as any})} className="w-full bg-slate-800 border border-white/10 rounded-lg p-3 text-white"><option value="Indoor">Techada</option><option value="Outdoor">Descubierta</option></select></div>
                             </div>
                             <div>
                                 <label className="text-xs text-slate-400 block mb-1">Precio Base (cada {priceUnit} min)</label>
                                 <input type="number" value={editingCourt.basePrice} onChange={e => setEditingCourt({...editingCourt, basePrice: parseFloat(e.target.value) || 0})} className="w-full bg-slate-800 border border-white/10 rounded-lg p-3 text-white font-mono font-bold"/>
-                                <div className="grid grid-cols-4 gap-2 mt-2 text-center">
+                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2 text-center">
                                     {[
                                         { label: '30 min', mins: 30 },
                                         { label: '1 hora', mins: 60 },
@@ -675,16 +722,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
                                 </div>
                             </div>
 
-                            <div className="bg-slate-800/40 p-4 rounded-xl border border-white/5 space-y-3">
-                                <div className="flex items-center justify-between">
+                            <div className="bg-slate-800/40 p-3.5 sm:p-4 rounded-xl border border-white/5 space-y-3">
+                                <div className="flex items-center justify-between gap-2">
                                     <span className="text-xs font-bold text-slate-300 uppercase">Tarifa Especial 1 (ej: Horario Valle)</span>
-                                    <input type="checkbox" checked={!!editingCourt.isOffer1Active} onChange={e => setEditingCourt({...editingCourt, isOffer1Active: e.target.checked})} className="rounded"/>
+                                    <input type="checkbox" checked={!!editingCourt.isOffer1Active} onChange={e => setEditingCourt({...editingCourt, isOffer1Active: e.target.checked})} className="rounded shrink-0"/>
                                 </div>
                                 {editingCourt.isOffer1Active && (
                                     <div className="space-y-2">
-                                        <div className="grid grid-cols-2 gap-3">
-                                            <input type="text" placeholder="Nombre (ej: Mañana)" value={editingCourt.offer1Label || ''} onChange={e => setEditingCourt({...editingCourt, offer1Label: e.target.value})} className="bg-slate-900 border border-white/10 rounded-lg p-2.5 text-white text-sm"/>
-                                            <input type="number" placeholder={`Precio ${priceUnit}m`} value={editingCourt.offer1Price || ''} onChange={e => setEditingCourt({...editingCourt, offer1Price: parseFloat(e.target.value) || 0})} className="bg-slate-900 border border-white/10 rounded-lg p-2.5 text-white text-sm font-mono"/>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
+                                            <input type="text" placeholder="Nombre (ej: Mañana)" value={editingCourt.offer1Label || ''} onChange={e => setEditingCourt({...editingCourt, offer1Label: e.target.value})} className="w-full bg-slate-900 border border-white/10 rounded-lg p-2.5 text-white text-sm"/>
+                                            <input type="number" placeholder={`Precio ${priceUnit}m`} value={editingCourt.offer1Price || ''} onChange={e => setEditingCourt({...editingCourt, offer1Price: parseFloat(e.target.value) || 0})} className="w-full bg-slate-900 border border-white/10 rounded-lg p-2.5 text-white text-sm font-mono"/>
                                         </div>
                                         <p className="text-[11px] text-slate-400 font-mono">
                                             1h: ${calculateCourtPrice(editingCourt.offer1Price || 0, 60, priceUnit).toLocaleString()} · 1h 30m: ${calculateCourtPrice(editingCourt.offer1Price || 0, 90, priceUnit).toLocaleString()}
@@ -693,16 +740,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
                                 )}
                             </div>
 
-                            <div className="bg-slate-800/40 p-4 rounded-xl border border-white/5 space-y-3">
-                                <div className="flex items-center justify-between">
+                            <div className="bg-slate-800/40 p-3.5 sm:p-4 rounded-xl border border-white/5 space-y-3">
+                                <div className="flex items-center justify-between gap-2">
                                     <span className="text-xs font-bold text-slate-300 uppercase">Tarifa Especial 2 (ej: Nocturna / Fijo)</span>
-                                    <input type="checkbox" checked={!!editingCourt.isOffer2Active} onChange={e => setEditingCourt({...editingCourt, isOffer2Active: e.target.checked})} className="rounded"/>
+                                    <input type="checkbox" checked={!!editingCourt.isOffer2Active} onChange={e => setEditingCourt({...editingCourt, isOffer2Active: e.target.checked})} className="rounded shrink-0"/>
                                 </div>
                                 {editingCourt.isOffer2Active && (
                                     <div className="space-y-2">
-                                        <div className="grid grid-cols-2 gap-3">
-                                            <input type="text" placeholder="Nombre (ej: Noche)" value={editingCourt.offer2Label || ''} onChange={e => setEditingCourt({...editingCourt, offer2Label: e.target.value})} className="bg-slate-900 border border-white/10 rounded-lg p-2.5 text-white text-sm"/>
-                                            <input type="number" placeholder={`Precio ${priceUnit}m`} value={editingCourt.offer2Price || ''} onChange={e => setEditingCourt({...editingCourt, offer2Price: parseFloat(e.target.value) || 0})} className="bg-slate-900 border border-white/10 rounded-lg p-2.5 text-white text-sm font-mono"/>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
+                                            <input type="text" placeholder="Nombre (ej: Noche)" value={editingCourt.offer2Label || ''} onChange={e => setEditingCourt({...editingCourt, offer2Label: e.target.value})} className="w-full bg-slate-900 border border-white/10 rounded-lg p-2.5 text-white text-sm"/>
+                                            <input type="number" placeholder={`Precio ${priceUnit}m`} value={editingCourt.offer2Price || ''} onChange={e => setEditingCourt({...editingCourt, offer2Price: parseFloat(e.target.value) || 0})} className="w-full bg-slate-900 border border-white/10 rounded-lg p-2.5 text-white text-sm font-mono"/>
                                         </div>
                                         <p className="text-[11px] text-slate-400 font-mono">
                                             1h: ${calculateCourtPrice(editingCourt.offer2Price || 0, 60, priceUnit).toLocaleString()} · 1h 30m: ${calculateCourtPrice(editingCourt.offer2Price || 0, 90, priceUnit).toLocaleString()}
@@ -718,8 +765,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
             )}
             
             {userForm.id && (
-                <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
-                    <div className="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-md shadow-2xl p-6 relative">
+                <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
+                    <div className="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-md shadow-2xl p-4 sm:p-6 relative max-h-[90dvh] overflow-y-auto">
                         <button onClick={() => setUserForm({ ...userForm, id: '' })} className="absolute right-4 top-4 text-slate-400 hover:text-white"><X size={20}/></button>
                         <h3 className="text-xl font-bold text-white mb-6">{editingUser ? 'Editar Usuario' : 'Nuevo Usuario'}</h3>
                         <form onSubmit={handleSaveUser} className="space-y-4">

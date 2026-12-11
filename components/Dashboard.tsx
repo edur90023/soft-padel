@@ -62,9 +62,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ bookings, products, config
   }, [bookings, todayStr]);
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 pb-20">
+    <div className="w-full space-y-6 animate-in fade-in duration-500 pb-20">
       <header>
-        <h2 className="text-3xl font-bold text-white mb-2">Panel de Control</h2>
+        <h2 className="text-2xl sm:text-3xl font-bold text-white mb-1 sm:mb-2">Panel de Control</h2>
         <p className="text-slate-400">Resumen operativo del día ({todayStr}) en tiempo real.</p>
       </header>
 
@@ -75,7 +75,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ bookings, products, config
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-slate-900/60 backdrop-blur-md p-6 rounded-2xl border border-white/10 shadow-xl flex flex-col h-[400px]">
+        <div className="bg-slate-900/60 backdrop-blur-md p-4 sm:p-6 rounded-2xl border border-white/10 shadow-xl flex flex-col h-[360px] sm:h-[400px]">
           <h3 className="text-lg font-semibold mb-4 text-white">Ingresos (Últimos 7 días)</h3>
           <div className="flex-1 min-h-0 w-full" style={{ minHeight: '300px' }}>
             <ResponsiveContainer width="100%" height="100%">
@@ -91,7 +91,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ bookings, products, config
           </div>
         </div>
 
-        <div className="bg-slate-900/60 backdrop-blur-md p-6 rounded-2xl border border-white/10 shadow-xl flex flex-col h-[400px]">
+        <div className="bg-slate-900/60 backdrop-blur-md p-4 sm:p-6 rounded-2xl border border-white/10 shadow-xl flex flex-col h-[360px] sm:h-[400px]">
           <h3 className="text-lg font-semibold mb-4 text-white">Ocupación (Turnos por día)</h3>
           <div className="flex-1 min-h-0 w-full" style={{ minHeight: '300px' }}>
             <ResponsiveContainer width="100%" height="100%">
@@ -107,7 +107,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ bookings, products, config
         </div>
       </div>
 
-      <div className="bg-slate-900/60 backdrop-blur-md p-6 rounded-2xl border border-white/10 shadow-xl">
+      <div className="bg-slate-900/60 backdrop-blur-md p-4 sm:p-6 rounded-2xl border border-white/10 shadow-xl">
         <h3 className="text-lg font-semibold mb-4 text-white">Próximos Turnos (Agenda)</h3>
         <div className="overflow-x-auto">
           {upcomingBookings.length === 0 ? <p className="text-slate-500 text-sm italic">No hay turnos futuros registrados.</p> : (

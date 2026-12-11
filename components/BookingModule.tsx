@@ -164,20 +164,20 @@ export const BookingModule: React.FC<BookingModuleProps> = ({ bookings, courts, 
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 pb-20 h-full flex flex-col max-w-3xl mx-auto" onClick={() => setActiveDropdownId(null)}>
-      <div className="bg-slate-900/90 backdrop-blur-md p-3 rounded-xl border border-white/10 shadow-lg flex flex-col sm:flex-row justify-between items-center gap-4 sticky top-0 z-30">
-        <div className="flex items-center gap-2 bg-slate-800 p-1 rounded-lg border border-white/5 w-full sm:w-auto">
-             <button onClick={() => handleDateChange(-1)} className="p-2 hover:bg-white/10 rounded-lg text-slate-400 hover:text-white transition-colors"><ChevronLeft size={20}/></button>
-             <div className="flex-1 text-center px-6">
-                 <div className="text-xs text-slate-400 uppercase font-bold tracking-wider mb-0.5">Viendo reservas del</div>
+    <div className="w-full space-y-6 animate-in fade-in duration-500 pb-20 h-full flex flex-col max-w-3xl mx-auto" onClick={() => setActiveDropdownId(null)}>
+      <div className="bg-slate-900/90 backdrop-blur-md p-3 rounded-xl border border-white/10 shadow-lg flex flex-col sm:flex-row justify-between items-center gap-3 sm:gap-4 sticky top-0 z-30">
+        <div className="flex items-center gap-1 sm:gap-2 bg-slate-800 p-1 rounded-lg border border-white/5 w-full sm:w-auto">
+             <button onClick={() => handleDateChange(-1)} className="p-2 hover:bg-white/10 rounded-lg text-slate-400 hover:text-white transition-colors shrink-0"><ChevronLeft size={20}/></button>
+             <div className="flex-1 min-w-0 text-center px-2 sm:px-6">
+                 <div className="text-[10px] sm:text-xs text-slate-400 uppercase font-bold tracking-wider mb-0.5">Viendo reservas del</div>
                  <div className="relative">
-                    <input type="date" value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} className="bg-transparent text-white font-bold text-lg text-center outline-none w-full cursor-pointer appearance-none z-10 relative" />
+                    <input type="date" value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} className="bg-transparent text-white font-bold text-base sm:text-lg text-center outline-none w-full min-w-0 cursor-pointer appearance-none z-10 relative" />
                  </div>
              </div>
-             <button onClick={() => handleDateChange(1)} className="p-2 hover:bg-white/10 rounded-lg text-slate-400 hover:text-white transition-colors"><ChevronRight size={20}/></button>
+             <button onClick={() => handleDateChange(1)} className="p-2 hover:bg-white/10 rounded-lg text-slate-400 hover:text-white transition-colors shrink-0"><ChevronRight size={20}/></button>
         </div>
         <div className="flex gap-2 w-full sm:w-auto">
-             <button onClick={() => { setEditingBooking(null); setIsFormModalOpen(true); }} className={`${theme.primary} hover:opacity-90 text-white font-bold py-3 px-6 rounded-xl flex items-center justify-center gap-2 shadow-lg transition-all active:scale-95`}>
+             <button onClick={() => { setEditingBooking(null); setIsFormModalOpen(true); }} className={`w-full sm:w-auto ${theme.primary} hover:opacity-90 text-white font-bold py-3 px-6 rounded-xl flex items-center justify-center gap-2 shadow-lg transition-all active:scale-95`}>
                 <Plus size={20} /> <span>Nuevo Turno</span>
             </button>
         </div>
@@ -200,29 +200,29 @@ export const BookingModule: React.FC<BookingModuleProps> = ({ bookings, courts, 
                   return (
                       <div key={booking.id} onClick={() => setSelectedBooking(booking)} className={`relative group rounded-2xl border transition-all cursor-pointer shadow-md bg-slate-800 border-l-4 ${isConfirmed ? 'border-l-green-500' : 'border-l-yellow-500'} border-y-white/5 border-r-white/5 ${isDropdownActive ? 'z-50 ring-2 ring-blue-500/50' : 'z-0 hover:scale-[1.01] active:scale-[0.99]'}`}>
                           <div className="flex items-stretch">
-                              <div className="w-20 sm:w-24 bg-slate-900/50 flex flex-col items-center justify-center p-2 sm:p-4 border-r border-white/5 rounded-l-2xl">
-                                  <span className="text-xl sm:text-2xl font-bold text-white tracking-tight">{booking.time}</span>
-                                  <span className="text-[10px] sm:text-xs text-slate-500 mt-1 font-medium">{booking.duration} min</span>
+                              <div className="w-16 sm:w-24 shrink-0 bg-slate-900/50 flex flex-col items-center justify-center p-2 sm:p-4 border-r border-white/5 rounded-l-2xl">
+                                  <span className="text-lg sm:text-2xl font-bold text-white tracking-tight">{booking.time}</span>
+                                  <span className="text-[10px] sm:text-xs text-slate-500 mt-1 font-medium">{booking.duration}m</span>
                               </div>
-                              <div className="flex-1 p-3 sm:p-4 flex flex-col justify-center min-w-0">
+                              <div className="flex-1 p-2.5 sm:p-4 flex flex-col justify-center min-w-0">
                                   <div className="flex justify-between items-start mb-1">
-                                      <h3 className="text-base sm:text-lg font-bold text-white truncate pr-2 flex items-center gap-2">
-                                        {booking.customerName}
-                                        {booking.seriesId && <Repeat size={14} className="text-blue-400" />}
-                                        {isLastOfSeries && <AlertCircle size={14} className="text-orange-500 animate-pulse" />}
+                                      <h3 className="text-sm sm:text-lg font-bold text-white truncate pr-1 flex items-center gap-1.5">
+                                        <span className="truncate">{booking.customerName}</span>
+                                        {booking.seriesId && <Repeat size={13} className="text-blue-400 shrink-0" />}
+                                        {isLastOfSeries && <AlertCircle size={13} className="text-orange-500 animate-pulse shrink-0" />}
                                       </h3>
                                   </div>
-                                  <div className="flex items-center gap-3 text-sm text-slate-400 mb-1">
-                                      <span className="flex items-center gap-1.5 text-blue-300 bg-blue-500/10 px-2 py-0.5 rounded-md text-xs font-bold uppercase tracking-wide"><MapPin size={10} /> {court?.name || 'Cancha ?'}</span>
+                                  <div className="flex items-center gap-2 text-sm text-slate-400 mb-1">
+                                      <span className="flex items-center gap-1 text-blue-300 bg-blue-500/10 px-2 py-0.5 rounded-md text-[11px] sm:text-xs font-bold uppercase tracking-wide truncate"><MapPin size={10} className="shrink-0" /> <span className="truncate">{court?.name || 'Cancha ?'}</span></span>
                                   </div>
-                                  <div className="flex items-center gap-3 mt-1 sm:mt-2">
+                                  <div className="flex items-center gap-2 mt-1 sm:mt-2">
                                       <span className="font-mono text-slate-300 font-bold bg-white/5 px-2 py-0.5 rounded text-xs border border-white/5">{formatMoney(booking.price)}</span>
                                   </div>
                               </div>
-                              <div className="flex flex-col items-end justify-center p-3 sm:p-4 gap-2 border-l border-white/5 bg-white/[0.02] min-w-[140px] rounded-r-2xl relative">
+                              <div className="flex flex-col items-end justify-center p-2 sm:p-4 gap-1.5 sm:gap-2 border-l border-white/5 bg-white/[0.02] min-w-[108px] sm:min-w-[140px] shrink-0 rounded-r-2xl relative">
                                   <div className="relative w-full">
-                                      <button onClick={(e) => { e.stopPropagation(); setActiveDropdownId(isDropdownActive ? null : booking.id); }} className={`w-full px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-between gap-1 transition-colors border ${booking.paymentMethod ? 'bg-blue-500/10 text-blue-400 border-blue-500/20 hover:bg-blue-500/20' : 'bg-slate-700/30 text-slate-400 border-white/5 hover:bg-slate-700/50'}`}>
-                                          <div className="flex items-center gap-2 truncate">{getPaymentIcon(booking.paymentMethod)}<span className="truncate">{booking.paymentMethod || 'Cobrar'}</span></div><ChevronDown size={12} className={`transition-transform duration-200 ${isDropdownActive ? 'rotate-180' : ''}`}/>
+                                      <button onClick={(e) => { e.stopPropagation(); setActiveDropdownId(isDropdownActive ? null : booking.id); }} className={`w-full px-2 sm:px-3 py-2 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-between gap-1 transition-colors border ${booking.paymentMethod ? 'bg-blue-500/10 text-blue-400 border-blue-500/20 hover:bg-blue-500/20' : 'bg-slate-700/30 text-slate-400 border-white/5 hover:bg-slate-700/50'}`}>
+                                          <div className="flex items-center gap-1.5 truncate">{getPaymentIcon(booking.paymentMethod)}<span className="truncate">{booking.paymentMethod || 'Cobrar'}</span></div><ChevronDown size={12} className={`shrink-0 transition-transform duration-200 ${isDropdownActive ? 'rotate-180' : ''}`}/>
                                       </button>
                                       {isDropdownActive && (
                                           <div className="absolute right-0 top-full mt-2 w-48 bg-slate-900 border border-white/10 rounded-xl shadow-2xl z-[60] overflow-hidden flex flex-col p-1 animate-in fade-in zoom-in-95 duration-200 origin-top-right">
@@ -233,7 +233,7 @@ export const BookingModule: React.FC<BookingModuleProps> = ({ bookings, courts, 
                                           </div>
                                       )}
                                   </div>
-                                  <span className={`px-3 py-1.5 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 w-full text-center ${isConfirmed ? 'bg-green-500/10 text-green-400' : 'bg-yellow-500/10 text-yellow-400'}`}>{isConfirmed ? <Check size={12}/> : <Clock size={12}/>}{isConfirmed ? 'OK' : 'Pend.'}</span>
+                                  <span className={`px-2 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1.5 w-full text-center ${isConfirmed ? 'bg-green-500/10 text-green-400' : 'bg-yellow-500/10 text-yellow-400'}`}>{isConfirmed ? <Check size={12}/> : <Clock size={12}/>}{isConfirmed ? 'OK' : 'Pend.'}</span>
                               </div>
                           </div>
                       </div>
@@ -247,8 +247,8 @@ export const BookingModule: React.FC<BookingModuleProps> = ({ bookings, courts, 
       )}
 
       {selectedBooking && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-              <div className="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-sm shadow-2xl p-6 relative overflow-hidden">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+              <div className="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-sm shadow-2xl p-5 sm:p-6 relative max-h-[90dvh] overflow-y-auto">
                   {selectedBooking.seriesId && checkIsLastOfSeries(selectedBooking) && (
                     <div className="absolute top-0 left-0 right-0 bg-orange-600 p-2 flex justify-between items-center px-4">
                         <span className="text-[10px] font-black text-white flex items-center gap-1"><AlertCircle size={12}/> ¡ÚLTIMO TURNO DE LA SERIE!</span>
@@ -304,8 +304,8 @@ export const BookingModule: React.FC<BookingModuleProps> = ({ bookings, courts, 
       )}
 
       {paymentModal.isOpen && paymentModal.booking && (
-          <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-in fade-in">
-              <div className="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-sm shadow-2xl p-6 relative">
+          <div className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-black/90 backdrop-blur-md animate-in fade-in">
+              <div className="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-sm shadow-2xl p-5 sm:p-6 relative max-h-[90dvh] overflow-y-auto">
                   <button onClick={() => setPaymentModal({ ...paymentModal, isOpen: false })} className="absolute right-4 top-4 text-slate-400 hover:text-white"><X size={20}/></button>
                   <div className="text-center mb-6">
                       <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 border-4 
@@ -342,7 +342,7 @@ export const BookingModule: React.FC<BookingModuleProps> = ({ bookings, courts, 
                           <div className="bg-slate-800/50 p-4 rounded-xl border border-white/5 text-center">
                               <p className="text-xs text-slate-500 uppercase font-bold mb-1">Alias / CBU</p>
                               <div className="flex items-center justify-center gap-2">
-                                  <span className="text-xl font-mono text-white font-bold select-all">{config.mpAlias || 'SIN ALIAS'}</span>
+                                  <span className="text-lg sm:text-xl font-mono text-white font-bold select-all break-all">{config.mpAlias || 'SIN ALIAS'}</span>
                                   <button onClick={() => navigator.clipboard.writeText(config.mpAlias || '')} className="text-slate-400 hover:text-white p-1" title="Copiar"><Copy size={14}/></button>
                               </div>
                           </div>
@@ -421,10 +421,10 @@ const BookingFormModal = ({ isOpen, onClose, courts, config, onSave, initialDate
                     <h3 className="text-lg font-bold text-white">{isEditMode ? 'Editar Turno' : 'Nueva Reserva Manual'}</h3>
                     <button onClick={onClose}><X size={20} className="text-slate-400"/></button>
                 </div>
-                <form onSubmit={handleSubmit} className="p-6 space-y-5 overflow-y-auto">
-                    <div className="grid grid-cols-2 gap-4">
-                        <div><label className="text-[10px] text-slate-500 uppercase font-bold">Fecha</label><input type="date" required value={form.date} onChange={e => setForm({...form, date: e.target.value})} className="w-full bg-slate-800 border-white/10 rounded-lg p-2 text-white text-sm"/></div>
-                        <div><label className="text-[10px] text-slate-500 uppercase font-bold">Hora Inicio</label><input type="time" required value={form.time} onChange={e => setForm({...form, time: e.target.value})} className="w-full bg-slate-800 border-white/10 rounded-lg p-2 text-white text-sm"/></div>
+                <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-5 overflow-y-auto">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                        <div className="min-w-0"><label className="text-[10px] text-slate-500 uppercase font-bold">Fecha</label><input type="date" required value={form.date} onChange={e => setForm({...form, date: e.target.value})} className="w-full min-w-0 bg-slate-800 border-white/10 rounded-lg p-2.5 text-white text-sm"/></div>
+                        <div className="min-w-0"><label className="text-[10px] text-slate-500 uppercase font-bold">Hora Inicio</label><input type="time" required value={form.time} onChange={e => setForm({...form, time: e.target.value})} className="w-full min-w-0 bg-slate-800 border-white/10 rounded-lg p-2.5 text-white text-sm"/></div>
                     </div>
                     <div>
                         <label className="text-[10px] text-slate-500 uppercase font-bold mb-2 block">Duración</label>

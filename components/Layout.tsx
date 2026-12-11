@@ -114,7 +114,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, activeView, onChangeVi
             </button>
           </div>
         </aside>
-        <main className="flex-1 overflow-y-auto p-4 lg:p-8 pb-[calc(env(safe-area-inset-bottom)+1rem)] relative">
+        <main className="flex-1 min-w-0 w-full overflow-y-auto overflow-x-hidden p-3 sm:p-4 lg:p-8 pb-[calc(env(safe-area-inset-bottom)+1rem)] relative">
           {children}
         </main>
       </div>

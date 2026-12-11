@@ -148,7 +148,7 @@ export const CashboxModule: React.FC<CashboxModuleProps> = ({ config, role, acti
     };
 
     return (
-        <div className="max-w-6xl mx-auto space-y-6 animate-in fade-in pb-20">
+        <div className="w-full max-w-6xl mx-auto space-y-6 animate-in fade-in pb-20">
             
             {/* SECCIÓN SUPERIOR: CONTROL Y GRÁFICO */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -198,16 +198,16 @@ export const CashboxModule: React.FC<CashboxModuleProps> = ({ config, role, acti
                 </div>
 
                 {/* Gráfico de Ingresos del Turno */}
-                <div className="lg:col-span-2 bg-slate-900/60 backdrop-blur-md p-6 rounded-2xl border border-white/10 shadow-xl flex flex-col">
-                    <div className="flex justify-between items-start mb-4">
+                <div className="lg:col-span-2 bg-slate-900/60 backdrop-blur-md p-4 sm:p-6 rounded-2xl border border-white/10 shadow-xl flex flex-col">
+                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-4">
                         <div>
                             <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                                <TrendingUp size={20} className="text-blue-400"/> Ventas del Turno Actual
+                                <TrendingUp size={20} className="text-blue-400 shrink-0"/> Ventas del Turno Actual
                             </h3>
                             <p className="text-xs text-slate-500">Actividad desde la última apertura</p>
                         </div>
-                        <div className="text-right">
-                            <div className="text-2xl font-mono font-bold text-green-400">{formatMoney(totalIncome)}</div>
+                        <div className="sm:text-right">
+                            <div className="text-xl sm:text-2xl font-mono font-bold text-green-400">{formatMoney(totalIncome)}</div>
                             {totalExp > 0 && <div className="text-xs text-red-400 font-mono">Gastos: -{formatMoney(totalExp)}</div>}
                         </div>
                     </div>
@@ -258,7 +258,7 @@ export const CashboxModule: React.FC<CashboxModuleProps> = ({ config, role, acti
             </div>
 
             {/* SECCIÓN INFERIOR: TABLA DE MOVIMIENTOS */}
-            <div className="bg-slate-900/60 backdrop-blur-md p-6 rounded-2xl border border-white/10 shadow-lg">
+            <div className="bg-slate-900/60 backdrop-blur-md p-4 sm:p-6 rounded-2xl border border-white/10 shadow-lg">
                 <div className="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4">
                     <h3 className="text-white font-bold text-lg flex items-center gap-2">
                         <Calendar size={20}/> Movimientos del Turno

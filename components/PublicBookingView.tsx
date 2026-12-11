@@ -250,8 +250,8 @@ export const PublicBookingView: React.FC<PublicBookingViewProps> = ({ config, co
   };
 
   const HelpModal = () => (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-in fade-in duration-300">
-        <div className="bg-slate-900 border border-white/10 rounded-[2.5rem] w-full max-w-xl p-8 shadow-2xl relative overflow-hidden text-left">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-4 bg-black/90 backdrop-blur-md animate-in fade-in duration-300">
+        <div className="bg-slate-900 border border-white/10 rounded-[2rem] sm:rounded-[2.5rem] w-full max-w-xl p-6 sm:p-8 shadow-2xl relative overflow-y-auto max-h-[90dvh] text-left">
             <div className="absolute top-0 right-0 p-8 opacity-5 pointer-events-none rotate-12"><HelpCircle size={150}/></div>
             <button onClick={() => setIsHelpOpen(false)} className="absolute top-6 right-6 p-2 bg-white/5 rounded-xl text-slate-400 hover:text-white transition-all"><X size={20}/></button>
             <h3 className="text-3xl font-black text-white mb-6 tracking-tighter uppercase italic leading-none">Guía de <span className="text-blue-500">Reserva</span></h3>
@@ -404,13 +404,13 @@ export const PublicBookingView: React.FC<PublicBookingViewProps> = ({ config, co
                                 </div>
 
                                 {/* CALENDARIO */}
-                                <div className="bg-slate-800/40 p-4 sm:p-6 rounded-[2rem] border border-white/10 flex items-center justify-between shadow-xl mb-8 backdrop-blur-md">
-                                    <button onClick={() => handleDateChange(-1)} className="p-4 sm:p-6 bg-white/5 text-white hover:bg-white/10 rounded-2xl transition-all hover:scale-105 active:scale-95"><ChevronLeft size={24}/></button>
-                                    <div className="text-center flex-1 min-w-0 px-2">
-                                        <span className="text-[9px] font-black text-blue-400 uppercase tracking-widest block mb-2">Calendario</span>
-                                        <input type="date" value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} className="bg-transparent text-xl sm:text-3xl font-black text-white text-center w-full outline-none cursor-pointer font-mono"/>
+                                <div className="bg-slate-800/40 p-3 sm:p-6 rounded-[2rem] border border-white/10 flex items-center justify-between gap-2 shadow-xl mb-8 backdrop-blur-md">
+                                    <button onClick={() => handleDateChange(-1)} className="p-3 sm:p-6 bg-white/5 text-white hover:bg-white/10 rounded-2xl transition-all hover:scale-105 active:scale-95 shrink-0"><ChevronLeft size={22}/></button>
+                                    <div className="text-center flex-1 min-w-0 px-1 sm:px-2">
+                                        <span className="text-[9px] font-black text-blue-400 uppercase tracking-widest block mb-1 sm:mb-2">Calendario</span>
+                                        <input type="date" value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} className="bg-transparent text-lg sm:text-3xl font-black text-white text-center w-full min-w-0 outline-none cursor-pointer font-mono"/>
                                     </div>
-                                    <button onClick={() => handleDateChange(1)} className="p-4 sm:p-6 bg-white/5 text-white hover:bg-white/10 rounded-2xl transition-all hover:scale-105 active:scale-95"><ChevronRight size={24}/></button>
+                                    <button onClick={() => handleDateChange(1)} className="p-3 sm:p-6 bg-white/5 text-white hover:bg-white/10 rounded-2xl transition-all hover:scale-105 active:scale-95 shrink-0"><ChevronRight size={22}/></button>
                                 </div>
 
                                 <button onClick={() => setStep('SLOTS')} className={`w-full ${theme.primary} text-white font-black py-5 sm:py-6 rounded-2xl flex items-center justify-center gap-3 shadow-lg hover:opacity-90 active:scale-95 transition-all uppercase tracking-widest text-sm sm:text-base`}>
