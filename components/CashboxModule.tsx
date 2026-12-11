@@ -5,6 +5,8 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import { COLOR_THEMES } from '../constants';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { isoToArgentinaDateStr, getArgentinaTodayStr } from '../utils/date';
+import { useDialog } from './DialogProvider';
 
 interface CashboxModuleProps {
     config: ClubConfig;
@@ -17,6 +19,7 @@ interface CashboxModuleProps {
 const formatMoney = (val: number) => val.toLocaleString('es-AR', { style: 'currency', currency: 'ARS' });
 
 export const CashboxModule: React.FC<CashboxModuleProps> = ({ config, role, activities = [], expenses = [], onLogActivity }) => {
+    const { showConfirm } = useDialog();
     const [amountInput, setAmountInput] = useState<string>('');
     const theme = COLOR_THEMES[config.courtColorTheme];
 
@@ -27,8 +30,9 @@ export const CashboxModule: React.FC<CashboxModuleProps> = ({ config, role, acti
             .find(act => act.type === 'SHIFT');
     }, [activities]);
 
-    const isOpen = lastShift?.description.includes('Apertura');
+    const isOpen = !!lastShift?.description.includes('Apertura');
     const openTime = isOpen ? lastShift?.timestamp : null;
+    const openingAmount = isOpen ? (lastShift?.amount || 0) : 0;
 
     // 2. FILTRAR ACTIVIDAD DEL TURNO (Desde la apertura hasta ahora)
     const turnActivity = useMemo(() => {
@@ -42,11 +46,8 @@ export const CashboxModule: React.FC<CashboxModuleProps> = ({ config, role, acti
     // 3. FILTRAR GASTOS DEL TURNO (Solo Admin ve gastos)
     const turnExpenses = useMemo(() => {
         if (!isOpen || !openTime || role !== 'ADMIN') return [];
-        return expenses.filter(e => {
-            const expDate = new Date(`${e.date}T12:00:00`).getTime();
-            const boxOpenDate = new Date(openTime).getTime();
-            return expDate >= boxOpenDate;
-        });
+        const openDateStr = isoToArgentinaDateStr(openTime);
+        return expenses.filter(e => e.date >= openDateStr);
     }, [expenses, openTime, isOpen, role]);
 
     // 4. CÁLCULO DE INGRESOS POR MÉTODO (Para el gráfico circular)
@@ -66,7 +67,9 @@ export const CashboxModule: React.FC<CashboxModuleProps> = ({ config, role, acti
     }, [turnActivity]);
 
     const totalIncome = incomeByMethod.reduce((acc, curr) => acc + curr.value, 0);
+    const cashIncome = incomeByMethod.find(m => m.method === PaymentMethod.CASH)?.value || 0;
     const totalExp = turnExpenses.reduce((acc, curr) => acc + curr.amount, 0);
+    const expectedCash = openingAmount + cashIncome - totalExp;
 
     // 5. LÍNEA DE TIEMPO COMBINADA (Incomes + Expenses)
     const timeline = useMemo(() => {
@@ -95,15 +98,21 @@ export const CashboxModule: React.FC<CashboxModuleProps> = ({ config, role, acti
         return events.sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime());
     }, [turnActivity, turnExpenses]);
 
-    const handleAction = () => {
+    const handleAction = async () => {
         if (!amountInput) return;
         const val = parseFloat(amountInput);
+        if (Number.isNaN(val) || val < 0) return;
         if (isOpen) {
-            // Acción de Cierre
-            onLogActivity('SHIFT', `Cierre de Caja. Final Declarado: $${val}. Sistema calculó: $${totalIncome}`, val);
+            const diff = val - expectedCash;
+            const diffText = diff === 0 ? 'Cuadra exacto' : diff > 0 ? `Sobrante: +${formatMoney(diff)}` : `Faltante: ${formatMoney(diff)}`;
+            const ok = await showConfirm(
+                `Efectivo esperado en caja: ${formatMoney(expectedCash)}\nDeclarado: ${formatMoney(val)} (${diffText})\n\n¿Confirmar cierre de turno?`,
+                { title: 'Confirmar cierre de caja', confirmLabel: 'Cerrar turno', danger: true }
+            );
+            if (!ok) return;
+            onLogActivity('SHIFT', `Cierre de Caja. Final Declarado: ${formatMoney(val)} | Esperado Efectivo: ${formatMoney(expectedCash)} | Ingresos Totales: ${formatMoney(totalIncome)}`, val);
         } else {
-            // Acción de Apertura
-            onLogActivity('SHIFT', `Apertura de Caja. Inicial: $${val}`, val);
+            onLogActivity('SHIFT', `Apertura de Caja. Inicial: ${formatMoney(val)}`, val);
         }
         setAmountInput('');
     };
@@ -124,15 +133,18 @@ export const CashboxModule: React.FC<CashboxModuleProps> = ({ config, role, acti
             startY: 50,
             head: [['Concepto', 'Monto']],
             body: [
-                ['Ingresos en Ventas/Turnos', formatMoney(totalIncome)],
+                ['Fondo Inicial de Caja', formatMoney(openingAmount)],
+                ...incomeByMethod.map(m => [`Ingresos - ${m.name}`, formatMoney(m.value)]),
+                ['Total Ingresos (Ventas/Turnos)', formatMoney(totalIncome)],
                 ['Egresos (Gastos Registrados)', formatMoney(totalExp)],
+                ['Efectivo Esperado en Caja', formatMoney(expectedCash)],
                 ['Balance Neto del Turno', formatMoney(totalIncome - totalExp)]
             ],
             theme: 'striped',
             headStyles: { fillColor: [59, 130, 246] }
         });
 
-        doc.save(`Cierre_Caja_${new Date().toISOString().split('T')[0]}.pdf`);
+        doc.save(`Cierre_Caja_${getArgentinaTodayStr()}.pdf`);
     };
 
     return (
@@ -149,9 +161,17 @@ export const CashboxModule: React.FC<CashboxModuleProps> = ({ config, role, acti
                     </div>
                     <h2 className="text-2xl font-bold text-white mb-1">{isOpen ? 'Caja Abierta' : 'Caja Cerrada'}</h2>
                     {isOpen && (
-                        <p className="text-[10px] text-slate-500 font-bold uppercase mb-4 tracking-widest">
-                            Iniciado: {new Date(openTime!).toLocaleTimeString()}
-                        </p>
+                        <>
+                            <p className="text-[10px] text-slate-500 font-bold uppercase mb-3 tracking-widest">
+                                Iniciado: {new Date(openTime!).toLocaleTimeString()}
+                            </p>
+                            <div className="w-full max-w-xs bg-slate-800/60 border border-white/5 rounded-xl p-3 mb-3 text-xs space-y-1">
+                                <div className="flex justify-between text-slate-400"><span>Fondo inicial:</span><span className="font-mono text-white">{formatMoney(openingAmount)}</span></div>
+                                <div className="flex justify-between text-slate-400"><span>Efectivo ventas:</span><span className="font-mono text-green-400">+{formatMoney(cashIncome)}</span></div>
+                                {totalExp > 0 && <div className="flex justify-between text-slate-400"><span>Gastos:</span><span className="font-mono text-red-400">-{formatMoney(totalExp)}</span></div>}
+                                <div className="flex justify-between text-white font-bold border-t border-white/10 pt-1 mt-1"><span>Efectivo esperado:</span><span className="font-mono text-blue-400">{formatMoney(expectedCash)}</span></div>
+                            </div>
+                        </>
                     )}
                     
                     <div className="w-full max-w-xs space-y-3 mt-2">
@@ -159,16 +179,17 @@ export const CashboxModule: React.FC<CashboxModuleProps> = ({ config, role, acti
                             <DollarSign className="absolute left-3 top-3 text-slate-400" size={18}/>
                             <input 
                                 type="number" 
+                                min="0"
                                 value={amountInput}
                                 onChange={(e) => setAmountInput(e.target.value)}
-                                placeholder={isOpen ? "Monto Final" : "Monto Inicial"}
+                                placeholder={isOpen ? "Efectivo Final Contado" : "Monto Inicial"}
                                 className="w-full bg-slate-800 border border-white/10 rounded-xl p-3 pl-10 text-white font-mono outline-none focus:ring-2 focus:ring-blue-500"
                             />
                         </div>
                         <button 
                             onClick={handleAction} 
                             disabled={!amountInput} 
-                            className={`w-full py-3 rounded-xl font-bold text-white transition-all active:scale-95 shadow-lg
+                            className={`w-full py-3 rounded-xl font-bold text-white transition-all active:scale-95 shadow-lg disabled:opacity-50
                                 ${isOpen ? 'bg-red-600 hover:bg-red-500 shadow-red-900/20' : 'bg-green-600 hover:bg-green-500 shadow-green-900/20'}`}
                         >
                             {isOpen ? 'CERRAR TURNO' : 'ABRIR TURNO'}
@@ -192,7 +213,7 @@ export const CashboxModule: React.FC<CashboxModuleProps> = ({ config, role, acti
                     </div>
 
                     <div className="flex-1 flex flex-col sm:flex-row items-center">
-                        <div className="h-[250px] w-full sm:w-1/2">
+                        <div className="h-[300px] w-full sm:w-1/2">
                             {isOpen && totalIncome > 0 ? (
                                 <ResponsiveContainer width="100%" height="100%">
                                     <PieChart>

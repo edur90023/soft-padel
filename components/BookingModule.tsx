@@ -3,6 +3,8 @@ import { Clock, Check, X, RefreshCw, Plus, CalendarDays, MapPin, Edit2, Trash2, 
 import { Booking, BookingStatus, ClubConfig, Court, PaymentMethod } from '../types';
 import { COLOR_THEMES } from '../constants';
 import { createPreference } from '../services/mercadopago';
+import { getArgentinaTodayStr, addDaysToDateStr } from '../utils/date';
+import { useDialog } from './DialogProvider';
 
 interface BookingModuleProps {
   bookings: Booking[];
@@ -10,7 +12,8 @@ interface BookingModuleProps {
   config: ClubConfig;
   onUpdateStatus: (id: string, status: BookingStatus) => void;
   onUpdateBooking: (booking: Booking) => void;
-  onAddBooking: (booking: Booking) => void;
+  onAddBooking: (booking: Booking) => Promise<boolean> | boolean | void;
+  onConvertToSeries?: (booking: Booking) => void;
 }
 
 const formatMoney = (amount?: number | null) => {
@@ -18,8 +21,9 @@ const formatMoney = (amount?: number | null) => {
 };
 
 // --- COMPONENTE PRINCIPAL EXPORTADO ---
-export const BookingModule: React.FC<BookingModuleProps> = ({ bookings, courts, config, onUpdateStatus, onUpdateBooking, onAddBooking }) => {
-  const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0]);
+export const BookingModule: React.FC<BookingModuleProps> = ({ bookings, courts, config, onUpdateStatus, onUpdateBooking, onAddBooking, onConvertToSeries }) => {
+  const { showAlert, showConfirm } = useDialog();
+  const [selectedDate, setSelectedDate] = useState<string>(getArgentinaTodayStr());
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [editingBooking, setEditingBooking] = useState<Booking | null>(null);
@@ -46,36 +50,39 @@ export const BookingModule: React.FC<BookingModuleProps> = ({ bookings, courts, 
     return new Date(booking.date).getTime() === maxDate;
   };
 
-  const handleRenewSeries = (booking: Booking) => {
-    if (!window.confirm('¿Deseas programar 8 semanas más para este cliente fijo a partir de la semana siguiente?')) return;
-    const nextStartDate = new Date(booking.date + 'T12:00:00');
-    nextStartDate.setDate(nextStartDate.getDate() + 7);
+  const handleRenewSeries = async (booking: Booking) => {
+    const confirmed = await showConfirm(
+      '¿Deseas programar 8 semanas más para este cliente fijo a partir de la semana siguiente?',
+      { title: 'Renovar serie semanal', confirmLabel: 'Renovar 8 semanas' }
+    );
+    if (!confirmed) return;
+    const nextDateStr = addDaysToDateStr(booking.date, 7);
     const renewalData: Booking = {
       ...booking,
       id: `b${Date.now()}`,
-      date: nextStartDate.toISOString().split('T')[0],
+      date: nextDateStr,
       isRecurring: true,
       status: BookingStatus.PENDING,
       paymentMethod: undefined
     };
-    onAddBooking(renewalData);
+    const ok = await onAddBooking(renewalData);
     setSelectedBooking(null);
-    alert('Nueva serie de 8 semanas generada.');
+    if (ok !== false) {
+      await showAlert('Nueva serie de 8 semanas generada.', 'Serie renovada');
+    }
   };
 
   const handleDateChange = (days: number) => {
-      const d = new Date(selectedDate);
-      d.setDate(d.getDate() + days);
-      setSelectedDate(d.toISOString().split('T')[0]);
+      setSelectedDate(prev => addDaysToDateStr(prev, days));
   };
 
-  const handleNotify = (booking: Booking) => {
+  const getCustomerWhatsappUrl = (booking: Booking): string | null => {
+    let phone = booking.customerPhone?.replace(/[^0-9]/g, '') || '';
+    if (!phone) return null;
+    if (phone.length === 10) phone = '549' + phone;
     const court = courts.find(c => c.id === booking.courtId);
     const message = `Hola *${booking.customerName}*! 👋%0AConfirmamos tu reserva:%0A📅 ${booking.date} a las ${booking.time}hs%0A🏟 ${court?.name || 'Cancha'}%0A💰 ${formatMoney(booking.price)}`;
-    let phone = booking.customerPhone?.replace(/[^0-9]/g, '') || '';
-    if (!phone) return alert("El cliente no tiene teléfono registrado");
-    if (phone.length === 10) phone = '549' + phone;
-    window.open(`https://wa.me/${phone}?text=${message}`, '_blank');
+    return `https://wa.me/${phone}?text=${message}`;
   };
 
   const handleEditClick = (booking: Booking) => {
@@ -102,7 +109,7 @@ export const BookingModule: React.FC<BookingModuleProps> = ({ bookings, courts, 
       e.stopPropagation(); 
       setActiveDropdownId(null); 
       if (!method) {
-          onUpdateBooking({ ...booking, paymentMethod: undefined });
+          onUpdateBooking({ ...booking, paymentMethod: undefined, status: BookingStatus.PENDING });
           return;
       }
       openPaymentModal(booking, method);
@@ -119,14 +126,21 @@ export const BookingModule: React.FC<BookingModuleProps> = ({ bookings, courts, 
       setPaymentModal({ isOpen: false, type: null, booking: null });
   };
 
-  const handleFormSave = (booking: Booking) => {
+  const handleFormSave = async (booking: Booking): Promise<boolean> => {
       if (editingBooking) {
           onUpdateBooking(booking);
+          setIsFormModalOpen(false);
+          setEditingBooking(null);
+          return true;
       } else {
-          onAddBooking(booking);
+          const ok = await onAddBooking(booking);
+          if (ok !== false) {
+              setIsFormModalOpen(false);
+              setEditingBooking(null);
+              return true;
+          }
+          return false;
       }
-      setIsFormModalOpen(false);
-      setEditingBooking(null);
   };
 
   const getPaymentIcon = (method?: PaymentMethod) => {
@@ -263,9 +277,23 @@ export const BookingModule: React.FC<BookingModuleProps> = ({ bookings, courts, 
                            <button onClick={() => { onUpdateStatus(selectedBooking.id, BookingStatus.CONFIRMED); setSelectedBooking(null); }} className="w-full bg-green-600 hover:bg-green-500 text-white py-3 rounded-xl font-bold text-sm shadow-lg shadow-green-500/20 flex items-center justify-center gap-2"><Check size={18}/> Confirmar Turno</button>
                        )}
                        <div className="grid grid-cols-2 gap-2">
-                           <button onClick={() => handleNotify(selectedBooking)} className="flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 text-white py-3 rounded-xl font-bold text-sm border border-white/5"><MessageCircle size={16}/> WhatsApp</button>
+                           {(() => {
+                               const waUrl = getCustomerWhatsappUrl(selectedBooking);
+                               return waUrl ? (
+                                   <a href={waUrl} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 text-white py-3 rounded-xl font-bold text-sm border border-white/5"><MessageCircle size={16}/> WhatsApp</a>
+                               ) : (
+                                   <button onClick={() => showAlert("El cliente no tiene teléfono registrado.", "Sin teléfono")} className="flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 text-white py-3 rounded-xl font-bold text-sm border border-white/5"><MessageCircle size={16}/> WhatsApp</button>
+                               );
+                           })()}
                            {!selectedBooking.seriesId && (
-                               <button onClick={() => { onUpdateBooking({...selectedBooking, isRecurring: true}); setSelectedBooking(null); }} className="flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 text-white py-3 rounded-xl font-bold text-sm border border-white/5"><RefreshCw size={16}/> Hacer Fijo</button>
+                               <button onClick={() => { 
+                                   if (onConvertToSeries) {
+                                       onConvertToSeries(selectedBooking);
+                                   } else {
+                                       onUpdateBooking({...selectedBooking, isRecurring: true});
+                                   }
+                                   setSelectedBooking(null); 
+                               }} className="flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 text-white py-3 rounded-xl font-bold text-sm border border-white/5"><RefreshCw size={16}/> Hacer Fijo</button>
                            )}
                        </div>
                        <button onClick={() => { onUpdateStatus(selectedBooking.id, BookingStatus.CANCELLED); setSelectedBooking(null); }} className="w-full bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2"><Trash2 size={16}/> {selectedBooking.seriesId ? 'Eliminar Turno / Serie' : 'Eliminar Reserva'}</button>
@@ -317,10 +345,12 @@ export const BookingModule: React.FC<BookingModuleProps> = ({ bookings, courts, 
                                   <button onClick={() => navigator.clipboard.writeText(config.mpAlias || '')} className="text-slate-400 hover:text-white p-1" title="Copiar"><Copy size={14}/></button>
                               </div>
                           </div>
-                          <button onClick={() => {
-                              const text = `Hola! Para confirmar tu turno de ${formatMoney(getFinalPrice())}, por favor transferí al alias: *${config.mpAlias}*`;
-                              window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
-                          }} className="w-full bg-green-600 hover:bg-green-500 text-white font-black py-3 rounded-xl flex items-center justify-center gap-2 transition-all active:scale-95 uppercase tracking-tighter text-sm shadow-lg shadow-green-900/20"><Share2 size={18}/> Compartir por WhatsApp</button>
+                          <a
+                              href={`https://wa.me/?text=${encodeURIComponent(`Hola! Para confirmar tu turno de ${formatMoney(getFinalPrice())}, por favor transferí al alias: *${config.mpAlias}*`)}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="w-full bg-green-600 hover:bg-green-500 text-white font-black py-3 rounded-xl flex items-center justify-center gap-2 transition-all active:scale-95 uppercase tracking-tighter text-sm shadow-lg shadow-green-900/20"
+                          ><Share2 size={18}/> Compartir por WhatsApp</a>
                       </div>
                   )}
                   <button onClick={handleConfirmPayment} className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-4 rounded-xl shadow-lg flex items-center justify-center gap-2 active:scale-95 transition-all">Confirmar Pago Realizado</button>
@@ -333,11 +363,14 @@ export const BookingModule: React.FC<BookingModuleProps> = ({ bookings, courts, 
 
 // --- COMPONENTE INTERNO: MODAL DE FORMULARIO ---
 const BookingFormModal = ({ isOpen, onClose, courts, onSave, initialDate, allBookings, editingBooking }: any) => {
+    const { showAlert } = useDialog();
     const isEditMode = !!editingBooking;
     const [form, setForm] = useState<Partial<Booking>>(isEditMode ? { ...editingBooking } : { 
         customerName: '', customerPhone: '', date: initialDate, time: '18:00', duration: 90, 
         price: 0, courtId: '', status: BookingStatus.PENDING, isRecurring: false 
     });
+
+    const selectedCourt = courts.find((c: Court) => c.id === form.courtId);
 
     const checkAvailability = (courtId: string, d: string, t: string, dur: number) => {
         if (!courtId || !d || !t) return true;
@@ -361,18 +394,22 @@ const BookingFormModal = ({ isOpen, onClose, courts, onSave, initialDate, allBoo
         }));
     };
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!form.courtId) return alert("Selecciona una cancha disponible");
+        if (!form.courtId) {
+            await showAlert("Selecciona una cancha disponible.", "Falta cancha");
+            return;
+        }
         if (!checkAvailability(form.courtId, form.date!, form.time!, form.duration!)) {
-            return alert("⚠️ ERROR: El horario ya no está disponible.");
+            await showAlert("El horario seleccionado ya no está disponible.", "Horario ocupado");
+            return;
         }
         const finalBooking = {
             ...form as Booking,
             id: isEditMode ? form.id : `b${Date.now()}`,
             status: form.isRecurring ? BookingStatus.PENDING : (form.status || BookingStatus.PENDING)
         };
-        onSave(finalBooking); 
+        await onSave(finalBooking); 
     };
 
     return (
@@ -409,12 +446,44 @@ const BookingFormModal = ({ isOpen, onClose, courts, onSave, initialDate, allBoo
                             })}
                         </div>
                     </div>
+                    {selectedCourt && (selectedCourt.isOffer1Active || selectedCourt.isOffer2Active) && (
+                        <div>
+                            <label className="text-[10px] text-slate-500 uppercase font-bold mb-2 block">Tarifa de Cancha</label>
+                            <div className="flex flex-wrap gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setForm(prev => ({ ...prev, price: Math.round((selectedCourt.basePrice / 90) * (form.duration || 90)) }))}
+                                    className="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 border border-white/10 text-slate-200 hover:bg-slate-700"
+                                >
+                                    Base (${Math.round((selectedCourt.basePrice / 90) * (form.duration || 90)).toLocaleString()})
+                                </button>
+                                {selectedCourt.isOffer1Active && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setForm(prev => ({ ...prev, price: Math.round((selectedCourt.offer1Price / 90) * (form.duration || 90)) }))}
+                                        className="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600/20 border border-blue-500/30 text-blue-300 hover:bg-blue-600/30"
+                                    >
+                                        {selectedCourt.offer1Label || 'Tarifa 1'} (${Math.round((selectedCourt.offer1Price / 90) * (form.duration || 90)).toLocaleString()})
+                                    </button>
+                                )}
+                                {selectedCourt.isOffer2Active && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setForm(prev => ({ ...prev, price: Math.round((selectedCourt.offer2Price / 90) * (form.duration || 90)) }))}
+                                        className="px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-600/20 border border-purple-500/30 text-purple-300 hover:bg-purple-600/30"
+                                    >
+                                        {selectedCourt.offer2Label || 'Tarifa 2'} (${Math.round((selectedCourt.offer2Price / 90) * (form.duration || 90)).toLocaleString()})
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                    )}
                     <div className="space-y-3 pt-2">
                         <input required placeholder="Nombre del Cliente" value={form.customerName} onChange={e => setForm({...form, customerName: e.target.value})} className="w-full bg-slate-800 border-white/10 rounded-lg p-3 text-white text-sm"/>
                         <input placeholder="Teléfono (WhatsApp)" value={form.customerPhone} onChange={e => setForm({...form, customerPhone: e.target.value})} className="w-full bg-slate-800 border-white/10 rounded-lg p-3 text-white text-sm"/>
                     </div>
                     <div className="grid grid-cols-2 gap-4 items-end">
-                        <div><label className="text-[10px] text-slate-500 uppercase font-bold">Precio Final</label><input type="number" required value={form.price} onChange={e => setForm({...form, price: parseFloat(e.target.value)})} className="w-full bg-slate-800 border-white/10 rounded-lg p-3 text-white font-mono font-bold"/></div>
+                        <div><label className="text-[10px] text-slate-500 uppercase font-bold">Precio Final</label><input type="number" required value={form.price} onChange={e => setForm({...form, price: parseFloat(e.target.value) || 0})} className="w-full bg-slate-800 border-white/10 rounded-lg p-3 text-white font-mono font-bold"/></div>
                         <div className="flex items-center gap-2 bg-slate-800 p-3 rounded-lg border border-white/10 h-[50px] cursor-pointer"><input type="checkbox" id="rec" checked={form.isRecurring} onChange={e => setForm({...form, isRecurring: e.target.checked})} className="rounded"/><label htmlFor="rec" className="text-[10px] text-slate-300 font-bold uppercase cursor-pointer">Fijo (8 Semanas)</label></div>
                     </div>
                     <button type="submit" className="w-full bg-blue-600 hover:bg-blue-500 text-white py-4 rounded-xl font-bold shadow-lg flex items-center justify-center gap-2 active:scale-95 transition-all">

@@ -3,50 +3,44 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import { licenseDb } from '../services/licenseService';
 
 /**
- * Hook para controlar el estado del servicio remoto (Kill Switch)
- * Incluye línea de depuración para verificar la respuesta del SaaS
+ * Hook para controlar el estado del servicio remoto (Panel SaaS / Kill Switch).
+ * Lee el ID de cliente desde VITE_LICENSE_ID para mantener el repositorio neutro.
  */
 export const useLicense = () => {
   const [isLocked, setIsLocked] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  // ID exacto del documento en tu colección 'clients' del SaaS (Panel-Soft)
-  const LICENSE_ID = "7WlbYHPcvXivSLINHdqB"; 
+  const LICENSE_ID = import.meta.env.VITE_LICENSE_ID;
 
   useEffect(() => {
-    if (!LICENSE_ID) {
-      console.error("⚠️ ERROR: Falta el ID de licencia.");
+    if (!LICENSE_ID || !licenseDb) {
+      setIsLocked(false);
       setLoading(false);
       return;
     }
 
-    // Referencia al documento en la base de datos administrativa
     const clientRef = doc(licenseDb, "clients", LICENSE_ID);
 
-    const unsubscribe = onSnapshot(clientRef, (docSnapshot) => {
-      // --- NUEVA LÍNEA DE DEPURACIÓN ---
-      console.log("DATOS RECIBIDOS DEL SAAS:", docSnapshot.data());
-      
-      if (docSnapshot.exists()) {
-        const data = docSnapshot.data();
-        // Si isActive es false en el SaaS -> BLOQUEAR
-        setIsLocked(data.isActive === false); 
-        console.log(`Licencia ${LICENSE_ID} verificada. Activo: ${data.isActive}`);
-      } else {
-        // Si no existe el documento en la base de datos del SaaS -> BLOQUEO
-        console.error("ID de licencia no encontrado en el panel administrativo.");
-        setIsLocked(true);
+    const unsubscribe = onSnapshot(
+      clientRef,
+      (docSnapshot) => {
+        if (docSnapshot.exists()) {
+          const data = docSnapshot.data();
+          setIsLocked(data.isActive === false);
+        } else {
+          setIsLocked(true);
+        }
+        setLoading(false);
+      },
+      () => {
+        // Fail-safe de red: si hay corte de conexión temporal, no bloquea la operación
+        setIsLocked(false);
+        setLoading(false);
       }
-      setLoading(false);
-    }, (error) => {
-      console.error("Error de conexión con el servicio de licencias:", error);
-      // Fail-Safe: Si falla la conexión por red, permitimos el acceso temporal
-      setIsLocked(false); 
-      setLoading(false);
-    });
+    );
 
     return () => unsubscribe();
-  }, []);
+  }, [LICENSE_ID]);
 
   return { isLocked, loading };
 };

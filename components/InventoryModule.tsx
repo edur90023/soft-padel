@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Package, Plus, Search, Edit2, Trash2, AlertTriangle, Image as ImageIcon, X, Check, Upload, ChevronRight, Barcode } from 'lucide-react';
 import { Product, ClubConfig } from '../types';
 import { COLOR_THEMES } from '../constants';
+import { useDialog } from './DialogProvider';
 
 interface InventoryModuleProps {
   products: Product[];
@@ -23,22 +24,24 @@ const EmptyProduct: Product = {
 };
 
 const processImage = (file: File): Promise<string> => {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
         const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Error leyendo imagen'));
         reader.readAsDataURL(file);
         reader.onload = (event) => {
             const img = new Image();
+            img.onerror = () => reject(new Error('Imagen inválida'));
             img.src = event.target?.result as string;
             img.onload = () => {
                 const canvas = document.createElement('canvas');
                 const MAX_WIDTH = 500;
-                const scaleSize = MAX_WIDTH / img.width;
-                canvas.width = MAX_WIDTH;
-                canvas.height = img.height * scaleSize;
+                const scaleSize = img.width > 0 ? Math.min(1, MAX_WIDTH / img.width) : 1;
+                canvas.width = Math.max(1, Math.round(img.width * scaleSize));
+                canvas.height = Math.max(1, Math.round(img.height * scaleSize));
                 const ctx = canvas.getContext('2d');
                 if (ctx) {
                     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                    resolve(canvas.toDataURL(file.type));
+                    resolve(canvas.toDataURL('image/jpeg', 0.8));
                 } else {
                     resolve(event.target?.result as string);
                 }
@@ -48,6 +51,7 @@ const processImage = (file: File): Promise<string> => {
 };
 
 export const InventoryModule: React.FC<InventoryModuleProps> = ({ products, config, onAddProduct, onUpdateProduct, onDeleteProduct }) => {
+  const { showAlert, showConfirm } = useDialog();
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -77,7 +81,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ products, conf
               setFormData(prev => ({ ...prev, imageUrl: optimizedImage }));
           } catch (error) {
               console.error("Error procesando imagen", error);
-              alert("Error al procesar la imagen. Intenta con otra.");
+              await showAlert("Error al procesar la imagen. Intenta con otra.", "Error de imagen");
           }
       }
   };
@@ -94,11 +98,18 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ products, conf
       setIsModalOpen(false);
   };
 
-  const handleDelete = (id: string, e: React.MouseEvent) => {
+  const handleDelete = async (id: string, e: React.MouseEvent): Promise<boolean> => {
       e.stopPropagation();
-      if(window.confirm('¿Estás seguro de eliminar este producto?')) {
+      const ok = await showConfirm('¿Estás seguro de eliminar este producto del inventario?', {
+          title: 'Eliminar producto',
+          confirmLabel: 'Eliminar',
+          danger: true
+      });
+      if (ok) {
           onDeleteProduct(id);
+          return true;
       }
+      return false;
   };
 
   const filteredProducts = products.filter(p => {
@@ -326,7 +337,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ products, conf
                                       type="number" 
                                       min="0"
                                       value={formData.price}
-                                      onChange={e => setFormData({...formData, price: parseFloat(e.target.value)})}
+                                      onChange={e => setFormData({...formData, price: parseFloat(e.target.value) || 0})}
                                       className="w-full bg-slate-800 border border-white/10 rounded-lg p-2.5 pl-7 text-white focus:ring-2 focus:ring-blue-500 font-mono"
                                   />
                               </div>
@@ -338,7 +349,7 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ products, conf
                                   type="number" 
                                   min="0"
                                   value={formData.stock}
-                                  onChange={e => setFormData({...formData, stock: parseInt(e.target.value)})}
+                                  onChange={e => setFormData({...formData, stock: parseInt(e.target.value, 10) || 0})}
                                   className="w-full bg-slate-800 border border-white/10 rounded-lg p-2.5 text-white focus:ring-2 focus:ring-blue-500 font-mono"
                               />
                           </div>
@@ -362,9 +373,9 @@ export const InventoryModule: React.FC<InventoryModuleProps> = ({ products, conf
                       {editingProduct && (
                         <button 
                             type="button"
-                            onClick={(e) => {
-                                handleDelete(editingProduct.id, e as any);
-                                setIsModalOpen(false);
+                            onClick={async (e) => {
+                                const deleted = await handleDelete(editingProduct.id, e as any);
+                                if (deleted) setIsModalOpen(false);
                             }}
                             className="w-full py-2 flex items-center justify-center gap-2 text-red-400 text-sm hover:bg-red-500/10 rounded-lg transition-colors"
                         >

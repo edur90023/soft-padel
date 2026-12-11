@@ -5,6 +5,7 @@ import {
     Info, CreditCard, Percent, ImageIcon, CheckCircle, Plus, Edit2, Trash2, 
     Eye, EyeOff, X, Upload, Trophy, Trash
 } from 'lucide-react';
+import { useDialog } from './DialogProvider';
 
 interface SettingsViewProps {
     config: ClubConfig;
@@ -16,22 +17,24 @@ interface SettingsViewProps {
 }
 
 const processImage = (file: File): Promise<string> => {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
         const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Error leyendo imagen'));
         reader.readAsDataURL(file);
         reader.onload = (event) => {
             const img = new Image();
+            img.onerror = () => reject(new Error('Imagen inválida'));
             img.src = event.target?.result as string;
             img.onload = () => {
                 const canvas = document.createElement('canvas');
                 const MAX_WIDTH = 600;
-                const scaleSize = MAX_WIDTH / img.width;
-                canvas.width = MAX_WIDTH;
-                canvas.height = img.height * scaleSize;
+                const scaleSize = img.width > 0 ? Math.min(1, MAX_WIDTH / img.width) : 1;
+                canvas.width = Math.max(1, Math.round(img.width * scaleSize));
+                canvas.height = Math.max(1, Math.round(img.height * scaleSize));
                 const ctx = canvas.getContext('2d');
                 if (ctx) {
                     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                    resolve(canvas.toDataURL('image/jpeg', 0.7)); 
+                    resolve(canvas.toDataURL('image/jpeg', 0.75)); 
                 } else {
                     resolve(event.target?.result as string);
                 }
@@ -40,7 +43,15 @@ const processImage = (file: File): Promise<string> => {
     });
 };
 
+const THEME_BUTTON_CLASSES: Record<'blue' | 'green' | 'red' | 'yellow', string> = {
+    blue: 'bg-blue-600',
+    green: 'bg-green-600',
+    red: 'bg-red-600',
+    yellow: 'bg-yellow-500',
+};
+
 export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, users, onUpdateConfig, onUpdateCourts, onUpdateUsers }) => {
+    const { showAlert, showConfirm } = useDialog();
     const [newCourtName, setNewCourtName] = useState('');
     const [activeTab, setActiveTab] = useState<'general' | 'courts' | 'schedule' | 'users' | 'ads' | 'promos' | 'gallery' | 'ranking'>('general');
     
@@ -62,12 +73,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
                 setAdForm(prev => ({ ...prev, imageUrl: optimized }));
             } catch (error) {
                 console.error("Error optimizando imagen de publicidad", error);
+                await showAlert("No se pudo procesar la imagen seleccionada.", "Error de imagen");
             }
         }
     };
     
-    const handleSaveAd = () => {
-        if (!adForm.imageUrl) return alert("Imagen requerida");
+    const handleSaveAd = async () => {
+        if (!adForm.imageUrl) {
+            await showAlert("Debes subir una imagen para el banner.", "Imagen requerida");
+            return;
+        }
         let updatedAds;
         if (editingAd) updatedAds = config.ads.map(ad => ad.id === editingAd.id ? { ...ad, ...adForm } as Advertisement : ad);
         else updatedAds = [...config.ads, { id: `ad-${Date.now()}`, imageUrl: adForm.imageUrl!, linkUrl: adForm.linkUrl, isActive: true }];
@@ -76,8 +91,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
         setAdForm({ linkUrl: '', imageUrl: '', isActive: true });
     };
 
-    const handleDeleteAd = (id: string) => {
-        if(window.confirm('¿Eliminar publicidad?')) {
+    const handleDeleteAd = async (id: string) => {
+        const ok = await showConfirm('¿Eliminar este banner publicitario?', { title: 'Eliminar publicidad', danger: true, confirmLabel: 'Eliminar' });
+        if (ok) {
             onUpdateConfig({ ...config, ads: config.ads.filter(a => a.id !== id) });
             if (editingAd?.id === id) { setEditingAd(null); setAdForm({ linkUrl: '', imageUrl: '', isActive: true }); }
         }
@@ -90,10 +106,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
     const handleAddCourt = () => { 
         if (!newCourtName.trim()) return; 
         onUpdateCourts([...courts, { 
-            id: `c${Date.now()}`, name: newCourtName, type: 'Indoor', 
+            id: `c${Date.now()}`, name: newCourtName.trim(), type: 'Indoor', 
             surfaceColor: config.courtColorTheme as any, status: 'AVAILABLE', 
-            basePrice: 0, isOffer1Active: false, offer1Price: 0, 
-            isOffer2Active: false, offer2Price: 0 
+            basePrice: 0, isOffer1Active: false, offer1Price: 0, offer1Label: '',
+            isOffer2Active: false, offer2Price: 0, offer2Label: ''
         }]); 
         setNewCourtName(''); 
     };
@@ -106,21 +122,40 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
     const toggleCourtStatus = (id: string) => 
         onUpdateCourts(courts.map(c => c.id === id ? { ...c, status: c.status === 'AVAILABLE' ? 'MAINTENANCE' : 'AVAILABLE' } as Court : c));
 
-    const handleDeleteCourt = (id: string) => { 
-        if (confirm('¿Eliminar cancha?')) onUpdateCourts(courts.filter(c => c.id !== id)); 
+    const handleDeleteCourt = async (id: string) => { 
+        const ok = await showConfirm('¿Eliminar esta cancha de forma permanente?', { title: 'Eliminar cancha', danger: true, confirmLabel: 'Eliminar' });
+        if (ok) onUpdateCourts(courts.filter(c => c.id !== id)); 
     };
     
-    const handleSaveUser = (e: React.FormEvent) => { 
-        e.preventDefault(); 
-        if (editingUser) onUpdateUsers(users.map(u => u.id === editingUser.id ? userForm : u)); 
-        else onUpdateUsers([...users, { ...userForm, id: `u${Date.now()}` }]); 
+    const handleSaveUser = async (e: React.FormEvent) => { 
+        e.preventDefault();
+        const cleanUsername = userForm.username.trim();
+        const cleanName = userForm.name.trim();
+        if (!cleanUsername || !cleanName || !userForm.password) return;
+
+        const duplicate = users.some(u =>
+            u.username.trim().toLowerCase() === cleanUsername.toLowerCase() &&
+            u.id !== editingUser?.id
+        );
+        if (duplicate) {
+            await showAlert(`Ya existe un usuario con el identificador "${cleanUsername}". Elige otro nombre de acceso.`, 'Usuario duplicado');
+            return;
+        }
+
+        const sanitizedUser: User = { ...userForm, name: cleanName, username: cleanUsername };
+        if (editingUser) onUpdateUsers(users.map(u => u.id === editingUser.id ? sanitizedUser : u)); 
+        else onUpdateUsers([...users, { ...sanitizedUser, id: `u${Date.now()}` }]); 
         setEditingUser(null); 
         setUserForm({ id: '', name: '', username: '', password: '', role: 'OPERATOR' }); 
     };
 
-    const handleDeleteUser = (id: string) => { 
-        if (users.length <= 1) return alert("Debe haber al menos 1 usuario"); 
-        if (confirm('¿Eliminar usuario?')) onUpdateUsers(users.filter(u => u.id !== id)); 
+    const handleDeleteUser = async (id: string) => { 
+        if (users.length <= 1) {
+            await showAlert("Debe haber al menos 1 usuario administrador activo.", "Acción no permitida");
+            return;
+        }
+        const ok = await showConfirm('¿Eliminar este usuario del sistema?', { title: 'Eliminar usuario', danger: true, confirmLabel: 'Eliminar' });
+        if (ok) onUpdateUsers(users.filter(u => u.id !== id)); 
     };
     
     const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => { 
@@ -130,7 +165,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
                 const optimized = await processImage(file);
                 onUpdateConfig({...config, logoUrl: optimized}); 
             } catch (error) {
-                alert("Error al procesar el logo.");
+                await showAlert("Error al procesar el logo. Intenta con otra imagen.", "Error de imagen");
             }
         }
     };
@@ -142,7 +177,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
                 const optimized = await processImage(file);
                 onUpdateConfig({...config, bookingBackgroundImage: optimized}); 
             } catch (error) {
-                alert("Error al procesar la imagen de fondo.");
+                await showAlert("Error al procesar la imagen de fondo.", "Error de imagen");
             }
         }
     };
@@ -156,13 +191,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
                 const updatedGallery = [...(config.gallery || []), optimized];
                 onUpdateConfig({ ...config, gallery: updatedGallery });
             } catch (error) {
-                alert("Error al procesar la foto.");
+                await showAlert("Error al procesar la foto.", "Error de imagen");
             }
         }
     };
 
-    const handleAddPlayer = () => {
-        if (!playerForm.name || !playerForm.category) return alert("El nombre y la categoría son obligatorios.");
+    const handleAddPlayer = async () => {
+        if (!playerForm.name || !playerForm.category) {
+            await showAlert("El nombre y la categoría son obligatorios.", "Datos incompletos");
+            return;
+        }
         const newPlayer: TournamentPlayer = {
             id: Date.now().toString(),
             name: playerForm.name,
@@ -231,7 +269,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
                                 <label className="block text-slate-400 text-xs font-bold uppercase mb-2">Comisión Mercado Pago (%)</label>
                                 <div className="relative">
                                     <div className="absolute left-3 top-1/2 -translate-y-1/2 text-purple-400"><Percent size={18}/></div>
-                                    <input type="number" min="0" value={config.mpFeePercentage || 0} onChange={e => onUpdateConfig({...config, mpFeePercentage: parseFloat(e.target.value)})} className="w-full bg-slate-800 border border-white/10 rounded-lg py-3 pl-10 text-white font-mono placeholder-slate-600 focus:ring-2 focus:ring-purple-500"/>
+                                    <input type="number" min="0" value={config.mpFeePercentage || 0} onChange={e => onUpdateConfig({...config, mpFeePercentage: parseFloat(e.target.value) || 0})} className="w-full bg-slate-800 border border-white/10 rounded-lg py-3 pl-10 text-white font-mono placeholder-slate-600 focus:ring-2 focus:ring-purple-500"/>
                                 </div>
                             </div>
                         </div>
@@ -266,7 +304,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
                                         <button 
                                             key={color} 
                                             onClick={() => onUpdateConfig({...config, courtColorTheme: color})} 
-                                            className={`h-12 rounded-lg border-2 flex items-center justify-center transition-all ${config.courtColorTheme === color ? 'border-white ring-2 ring-white/20' : 'border-transparent opacity-60 hover:opacity-100'} bg-${color === 'yellow' ? 'yellow-500' : color + '-600'}`}
+                                            className={`h-12 rounded-lg border-2 flex items-center justify-center transition-all ${config.courtColorTheme === color ? 'border-white ring-2 ring-white/20' : 'border-transparent opacity-60 hover:opacity-100'} ${THEME_BUTTON_CLASSES[color]}`}
                                         >
                                             {config.courtColorTheme === color && <CheckCircle className="text-white drop-shadow-md" size={20}/>}
                                         </button>
@@ -398,7 +436,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
                         <div className="lg:col-span-2 space-y-4">
                             <div className="bg-slate-800/30 p-4 rounded-xl border border-white/5 flex justify-between items-center">
                                 <span className="text-white font-bold">Intervalo de Rotación (seg)</span>
-                                <input type="number" min="2" value={config.adRotationInterval || 5} onChange={(e) => onUpdateConfig({...config, adRotationInterval: parseInt(e.target.value)})} className="w-16 bg-slate-900 border border-white/10 rounded p-2 text-center text-white"/>
+                                <input type="number" min="2" value={config.adRotationInterval || 5} onChange={(e) => onUpdateConfig({...config, adRotationInterval: parseInt(e.target.value, 10) || 5})} className="w-16 bg-slate-900 border border-white/10 rounded p-2 text-center text-white"/>
                             </div>
                             <div className="space-y-3">
                                 {config.ads.map((ad, i) => (
@@ -432,7 +470,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
                                 <div className="space-y-4 pt-4 border-t border-white/5">
                                     <div>
                                         <label className="text-xs text-slate-400 font-bold block mb-1">Precio Fijo</label>
-                                        <input type="number" value={config.promoPrice} onChange={e => onUpdateConfig({...config, promoPrice: parseFloat(e.target.value)})} className="w-full bg-slate-900 border border-white/10 rounded-lg p-3 text-white font-bold text-lg"/>
+                                        <input type="number" value={config.promoPrice} onChange={e => onUpdateConfig({...config, promoPrice: parseFloat(e.target.value) || 0})} className="w-full bg-slate-900 border border-white/10 rounded-lg p-3 text-white font-bold text-lg"/>
                                     </div>
                                     <div>
                                         <label className="text-xs text-slate-400 font-bold block mb-1">Texto Beneficio</label>
@@ -458,7 +496,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
                             {config.gallery?.map((img, i) => (
                                 <div key={i} className="aspect-video rounded-2xl overflow-hidden border border-white/10 group relative bg-slate-900">
                                     <img src={img} className="w-full h-full object-cover"/>
-                                    <button onClick={() => onUpdateConfig({ gallery: config.gallery.filter((_, idx) => idx !== i) })} className="absolute top-2 right-2 p-2 bg-red-600 text-white rounded-lg opacity-0 group-hover:opacity-100 transition-all hover:scale-105">
+                                    <button onClick={() => onUpdateConfig({ ...config, gallery: (config.gallery || []).filter((_, idx) => idx !== i) })} className="absolute top-2 right-2 p-2 bg-red-600 text-white rounded-lg opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-all hover:scale-105">
                                         <Trash size={16}/>
                                     </button>
                                 </div>
@@ -479,10 +517,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
                                     <input type="text" placeholder="Cat. (Ej: 7ma)" value={playerForm.category || ''} onChange={e => setPlayerForm({...playerForm, category: e.target.value})} className="w-full bg-slate-900 border border-white/10 rounded-xl p-3 text-white text-sm outline-none focus:ring-2 focus:ring-blue-500 uppercase"/>
                                 </div>
                                 <div>
-                                    <input type="number" placeholder="Puntos" value={playerForm.points || ''} onChange={e => setPlayerForm({...playerForm, points: parseInt(e.target.value)})} className="w-full bg-slate-900 border border-white/10 rounded-xl p-3 text-white text-sm outline-none focus:ring-2 focus:ring-blue-500"/>
+                                    <input type="number" placeholder="Puntos" value={playerForm.points || ''} onChange={e => setPlayerForm({...playerForm, points: parseInt(e.target.value, 10) || 0})} className="w-full bg-slate-900 border border-white/10 rounded-xl p-3 text-white text-sm outline-none focus:ring-2 focus:ring-blue-500"/>
                                 </div>
                                 <div>
-                                    <input type="number" placeholder="Partidos" value={playerForm.matchesPlayed || ''} onChange={e => setPlayerForm({...playerForm, matchesPlayed: parseInt(e.target.value)})} className="w-full bg-slate-900 border border-white/10 rounded-xl p-3 text-white text-sm outline-none focus:ring-2 focus:ring-blue-500"/>
+                                    <input type="number" placeholder="Partidos" value={playerForm.matchesPlayed || ''} onChange={e => setPlayerForm({...playerForm, matchesPlayed: parseInt(e.target.value, 10) || 0})} className="w-full bg-slate-900 border border-white/10 rounded-xl p-3 text-white text-sm outline-none focus:ring-2 focus:ring-blue-500"/>
                                 </div>
                                 <button onClick={handleAddPlayer} disabled={!playerForm.name || !playerForm.category} className="bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-black uppercase text-xs disabled:opacity-50 transition-colors">
                                     Agregar
@@ -502,7 +540,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
                                 </thead>
                                 <tbody className="divide-y divide-white/5">
                                     {config.tournamentRanking && config.tournamentRanking.length > 0 ? (
-                                        config.tournamentRanking.sort((a,b) => b.points - a.points).map((p, i) => (
+                                        [...config.tournamentRanking].sort((a,b) => b.points - a.points).map((p, i) => (
                                             <tr key={p.id} className="hover:bg-white/5 transition-colors">
                                                 <td className="p-4">
                                                     <div className="flex items-center gap-3">
@@ -514,7 +552,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
                                                 <td className="p-4 text-center text-slate-400 font-mono">{p.matchesPlayed}</td>
                                                 <td className="p-4 text-center font-mono font-bold text-yellow-400">{p.points}</td>
                                                 <td className="p-4 text-right">
-                                                    <button onClick={() => onUpdateConfig({ tournamentRanking: config.tournamentRanking.filter(x => x.id !== p.id) })} className="p-2 text-slate-500 hover:text-red-400 transition-colors rounded-lg hover:bg-red-500/10">
+                                                    <button onClick={() => onUpdateConfig({ ...config, tournamentRanking: (config.tournamentRanking || []).filter(x => x.id !== p.id) })} className="p-2 text-slate-500 hover:text-red-400 transition-colors rounded-lg hover:bg-red-500/10">
                                                         <Trash2 size={16}/>
                                                     </button>
                                                 </td>
@@ -532,14 +570,41 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
 
             {editingCourt && (
                 <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
-                    <div className="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-lg shadow-2xl p-6">
+                    <div className="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-lg shadow-2xl p-6 max-h-[90vh] overflow-y-auto">
                         <h3 className="text-xl font-bold text-white mb-4">Editar {editingCourt.name}</h3>
                         <div className="space-y-4">
                             <div className="grid grid-cols-2 gap-4">
                                 <div><label className="text-xs text-slate-400 block mb-1">Nombre</label><input type="text" value={editingCourt.name} onChange={e => setEditingCourt({...editingCourt, name: e.target.value})} className="w-full bg-slate-800 border border-white/10 rounded-lg p-3 text-white"/></div>
                                 <div><label className="text-xs text-slate-400 block mb-1">Tipo</label><select value={editingCourt.type} onChange={e => setEditingCourt({...editingCourt, type: e.target.value as any})} className="w-full bg-slate-800 border border-white/10 rounded-lg p-3 text-white"><option value="Indoor">Techada</option><option value="Outdoor">Descubierta</option></select></div>
                             </div>
-                            <div><label className="text-xs text-slate-400 block mb-1">Precio Base</label><input type="number" value={editingCourt.basePrice} onChange={e => setEditingCourt({...editingCourt, basePrice: parseFloat(e.target.value)})} className="w-full bg-slate-800 border border-white/10 rounded-lg p-3 text-white font-mono font-bold"/></div>
+                            <div><label className="text-xs text-slate-400 block mb-1">Precio Base (90 min)</label><input type="number" value={editingCourt.basePrice} onChange={e => setEditingCourt({...editingCourt, basePrice: parseFloat(e.target.value) || 0})} className="w-full bg-slate-800 border border-white/10 rounded-lg p-3 text-white font-mono font-bold"/></div>
+
+                            <div className="bg-slate-800/40 p-4 rounded-xl border border-white/5 space-y-3">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-xs font-bold text-slate-300 uppercase">Tarifa Especial 1 (ej: Horario Valle)</span>
+                                    <input type="checkbox" checked={!!editingCourt.isOffer1Active} onChange={e => setEditingCourt({...editingCourt, isOffer1Active: e.target.checked})} className="rounded"/>
+                                </div>
+                                {editingCourt.isOffer1Active && (
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <input type="text" placeholder="Nombre (ej: Mañana)" value={editingCourt.offer1Label || ''} onChange={e => setEditingCourt({...editingCourt, offer1Label: e.target.value})} className="bg-slate-900 border border-white/10 rounded-lg p-2.5 text-white text-sm"/>
+                                        <input type="number" placeholder="Precio 90m" value={editingCourt.offer1Price || ''} onChange={e => setEditingCourt({...editingCourt, offer1Price: parseFloat(e.target.value) || 0})} className="bg-slate-900 border border-white/10 rounded-lg p-2.5 text-white text-sm font-mono"/>
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="bg-slate-800/40 p-4 rounded-xl border border-white/5 space-y-3">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-xs font-bold text-slate-300 uppercase">Tarifa Especial 2 (ej: Nocturna / Fijo)</span>
+                                    <input type="checkbox" checked={!!editingCourt.isOffer2Active} onChange={e => setEditingCourt({...editingCourt, isOffer2Active: e.target.checked})} className="rounded"/>
+                                </div>
+                                {editingCourt.isOffer2Active && (
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <input type="text" placeholder="Nombre (ej: Noche)" value={editingCourt.offer2Label || ''} onChange={e => setEditingCourt({...editingCourt, offer2Label: e.target.value})} className="bg-slate-900 border border-white/10 rounded-lg p-2.5 text-white text-sm"/>
+                                        <input type="number" placeholder="Precio 90m" value={editingCourt.offer2Price || ''} onChange={e => setEditingCourt({...editingCourt, offer2Price: parseFloat(e.target.value) || 0})} className="bg-slate-900 border border-white/10 rounded-lg p-2.5 text-white text-sm font-mono"/>
+                                    </div>
+                                )}
+                            </div>
+
                             <div className="flex gap-3 pt-4"><button onClick={() => setEditingCourt(null)} className="flex-1 bg-slate-800 text-white font-bold py-3 rounded-xl">Cancelar</button><button onClick={() => handleUpdateCourt(editingCourt)} className="flex-1 bg-blue-600 text-white font-bold py-3 rounded-xl">Guardar</button></div>
                         </div>
                     </div>

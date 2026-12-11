@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Layout } from './components/Layout';
 import { Dashboard } from './components/Dashboard';
 import { BookingModule } from './components/BookingModule';
@@ -9,7 +9,8 @@ import { PublicBookingView } from './components/PublicBookingView';
 import { CashboxModule } from './components/CashboxModule';
 import { ReportsModule } from './components/ReportsModule';
 import { SettingsView } from './components/SettingsView';
-import { InstallPWA } from './components/InstallPWA'; // <--- LÍNEA AGREGADA 1: Importamos el componente PWA
+import { InstallPWA } from './components/InstallPWA';
+import { DialogProvider, useDialog } from './components/DialogProvider';
 
 import { INITIAL_CONFIG, COLOR_THEMES } from './constants';
 import { User, Booking, Product, ClubConfig, Court, ActivityLogEntry, BookingStatus, PaymentMethod, CartItem, ActivityType, Expense, ActiveTab } from './types';
@@ -20,12 +21,13 @@ import { useLicense } from './hooks/useLicense';
 
 import { 
   subscribeBookings, subscribeCourts, subscribeProducts, subscribeConfig, subscribeUsers, subscribeActivity, subscribeExpenses, subscribeActiveTabs,
-  addBooking, updateBooking, updateBookingStatus, toggleBookingRecurring,
+  addBooking, updateBooking, updateBookingStatus, hasBookingConflict,
   addProduct, updateProduct, deleteProduct, updateStock,
   updateConfig, updateCourtsList, updateUserList,
   logActivity as logActivityService, seedDatabase,
   addExpense, deleteExpense, updateActiveTab, clearActiveTab
 } from './services/firestore';
+import { addDaysToDateStr, getArgentinaTodayStr } from './utils/date';
 
 // --- SONIDO DE NOTIFICACIÓN ---
 const NOTIFICATION_SOUND = "https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3"; 
@@ -68,9 +70,10 @@ const SuspendedView = () => (
 );
 
 // --- APP COMPONENT ---
-const App = () => {
+const AppContent = () => {
   // 1. VERIFICACIÓN DE LICENCIA (Kill Switch)
   const { isLocked, loading: licenseLoading } = useLicense();
+  const { showAlert, showConfirm } = useDialog();
 
   const [user, setUser] = useState<User | null>(null);
   const [activeView, setActiveView] = useState('dashboard');
@@ -87,6 +90,20 @@ const App = () => {
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
   const [toast, setToast] = useState<string | null>(null);
+  const isLoggedInRef = useRef(false);
+
+  useEffect(() => {
+    isLoggedInRef.current = !!user;
+  }, [user]);
+
+  useEffect(() => {
+    const clubTitle = config.name?.trim() || 'Padel Club Manager';
+    document.title = clubTitle;
+    const appleMeta = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    if (appleMeta) {
+      appleMeta.setAttribute('content', clubTitle);
+    }
+  }, [config.name]);
 
   useEffect(() => {
     seedDatabase();
@@ -115,7 +132,11 @@ const App = () => {
     } catch(e) {} 
   };
 
-  const handleNewBookingIncoming = (nb: Booking) => { playNotificationSound(); showToast(`Nueva Reserva: ${nb.customerName}`); };
+  const handleNewBookingIncoming = (nb: Booking) => {
+      if (!isLoggedInRef.current) return;
+      playNotificationSound();
+      showToast(`Nueva Reserva: ${nb.customerName}`);
+  };
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,41 +167,84 @@ const App = () => {
   
   const handleUpdateStatus = async (id: string, s: BookingStatus) => {
       const bRef = bookings.find(b => b.id === id);
+      const todayStr = getArgentinaTodayStr();
       
       // LOGICA DE LIMPIEZA AL CANCELAR
       if (s === BookingStatus.CANCELLED && bRef) {
-          if (bRef.seriesId && window.confirm("¿Deseas eliminar todos los turnos futuros de esta serie semanal y sus consumos?")) {
-              const futureBookings = bookings.filter(b => 
-                  b.seriesId === bRef.seriesId && 
-                  b.date >= bRef.date &&
-                  b.status !== BookingStatus.CANCELLED
+          if (bRef.seriesId) {
+              const cancelSeries = await showConfirm(
+                  "Este turno pertenece a una serie fija semanal. ¿Deseas cancelar también todos los turnos futuros de esta serie?",
+                  {
+                      title: 'Cancelar turno fijo',
+                      confirmLabel: 'Cancelar toda la serie',
+                      cancelLabel: 'Solo este turno',
+                      danger: true
+                  }
               );
-              
-              await Promise.all(futureBookings.map(async (b) => {
-                  updateBookingStatus(b.id, BookingStatus.CANCELLED);
-                  await clearActiveTab(b.courtId); 
-              }));
-              handleLogActivity('BOOKING', `Serie cancelada: ${bRef.customerName}`);
-              return;
-          } else {
-              await updateBookingStatus(id, s);
+              if (cancelSeries) {
+                  const futureBookings = bookings.filter(b => 
+                      b.seriesId === bRef.seriesId && 
+                      b.date >= bRef.date &&
+                      b.status !== BookingStatus.CANCELLED
+                  );
+                  
+                  await Promise.all(futureBookings.map(async (b) => {
+                      await updateBookingStatus(b.id, BookingStatus.CANCELLED);
+                      if (b.date === todayStr) {
+                          await clearActiveTab(b.courtId);
+                      }
+                  }));
+                  handleLogActivity('BOOKING', `Serie cancelada: ${bRef.customerName}`);
+                  return;
+              }
+          }
+          await updateBookingStatus(id, s);
+          if (bRef.date === todayStr) {
               await clearActiveTab(bRef.courtId);
           }
       } else {
-          updateBookingStatus(id, s);
+          await updateBookingStatus(id, s);
       }
       
       handleLogActivity('BOOKING', `Estado actualizado: ${s}`);
   };
 
-  const handleToggleRecurring = (id: string) => { 
-      const b = bookings.find(b => b.id === id); 
-      if(b) toggleBookingRecurring(id, b.isRecurring); 
+  const handleConvertToSeries = async (booking: Booking) => {
+      const seriesId = `series-${Date.now()}`;
+      await updateBooking({ ...booking, isRecurring: true, seriesId });
+      const skippedDates: string[] = [];
+      let createdCount = 0;
+
+      for (let i = 1; i < 8; i++) {
+          const nextDate = addDaysToDateStr(booking.date, i * 7);
+          const candidate: Booking = {
+              ...booking,
+              id: `b-${seriesId}-${i}`,
+              date: nextDate,
+              status: BookingStatus.PENDING,
+              paymentMethod: undefined,
+              isRecurring: true,
+              seriesId
+          };
+          if (hasBookingConflict(bookings, candidate)) {
+              skippedDates.push(nextDate);
+              continue;
+          }
+          const res = await addBooking(candidate);
+          if (res.ok) createdCount++;
+          else skippedDates.push(nextDate);
+      }
+      handleLogActivity('BOOKING', `Turno convertido a Fijo: ${booking.customerName} (${createdCount + 1} semanas)`);
+      if (skippedDates.length > 0) {
+          await showAlert(
+              `Se programaron ${createdCount} semanas futuras. Se omitieron ${skippedDates.length} fecha(s) por conflicto de horario: ${skippedDates.join(', ')}.`,
+              'Serie creada parcialmente'
+          );
+      }
   };
   
   const handleUpdateBooking = async (b: Booking) => { 
-      updateBooking(b); 
-      // Si se confirma la reserva (pago), limpiamos los consumos pendientes de esa cancha
+      await updateBooking(b); 
       if (b.status === BookingStatus.CONFIRMED) {
           await clearActiveTab(b.courtId);
           if (b.paymentMethod) {
@@ -191,29 +255,50 @@ const App = () => {
       }
   };
 
-  const handleAddBooking = async (booking: Booking) => { 
+  const handleAddBooking = async (booking: Booking): Promise<boolean> => { 
       if (booking.isRecurring) {
           const seriesId = `series-${Date.now()}`;
-          const startDate = new Date(booking.date + 'T12:00:00');
-          const batchCreations = [];
+          const skippedDates: string[] = [];
+          let createdCount = 0;
 
           for (let i = 0; i < 8; i++) {
-              const nextDate = new Date(startDate);
-              nextDate.setDate(startDate.getDate() + (i * 7));
-              const dateString = nextDate.toISOString().split('T')[0];
-              
-              batchCreations.push(addBooking({
+              const dateString = addDaysToDateStr(booking.date, i * 7);
+              const candidate: Booking = {
                   ...booking,
                   id: `b-${seriesId}-${i}`,
                   date: dateString,
-                  status: BookingStatus.PENDING, 
+                  status: BookingStatus.PENDING,
+                  paymentMethod: undefined,
                   seriesId: seriesId
-              }));
+              };
+              if (hasBookingConflict(bookings, candidate)) {
+                  skippedDates.push(dateString);
+                  continue;
+              }
+              const res = await addBooking(candidate);
+              if (res.ok) createdCount++;
+              else skippedDates.push(dateString);
           }
-          await Promise.all(batchCreations);
-          handleLogActivity('BOOKING', `Turno Fijo creado: ${booking.customerName} (8 semanas)`);
+
+          if (createdCount === 0) {
+              await showAlert('Todas las fechas de esta serie presentan superposición con turnos existentes.', 'Sin disponibilidad');
+              return false;
+          }
+
+          handleLogActivity('BOOKING', `Turno Fijo creado: ${booking.customerName} (${createdCount} semanas)`);
+          if (skippedDates.length > 0) {
+              await showAlert(
+                  `Se crearon ${createdCount} turnos de la serie. Se omitieron ${skippedDates.length} fecha(s) ya ocupadas: ${skippedDates.join(', ')}.`,
+                  'Serie creada con avisos'
+              );
+          }
+          return true;
       } else {
-          await addBooking(booking);
+          const res = await addBooking(booking);
+          if (!res.ok) {
+              await showAlert('Ese horario acaba de ser reservado en la misma cancha. Por favor elige otro bloque o cancha.', 'Horario ocupado');
+              return false;
+          }
           
           // --- CORRECCIÓN FINANCIERA IMPORTANTE ---
           if (booking.status === BookingStatus.CONFIRMED && booking.paymentMethod) { 
@@ -225,6 +310,7 @@ const App = () => {
               // De esta manera, el ingreso es $0 hasta que se cobre realmente.
               handleLogActivity('BOOKING', `Nueva Reserva: ${booking.customerName}`); 
           }
+          return true;
       }
   };
 
@@ -291,10 +377,10 @@ const App = () => {
         );
     }
     return (
-        <div className="relative h-screen w-full">
-            <InstallPWA /> {/* <--- LÍNEA AGREGADA 2: PWA para los clientes en la web pública */}
+        <div className="relative h-[100dvh] w-full overflow-hidden">
+            <InstallPWA config={config} />
             <PublicBookingView config={config} courts={courts} bookings={bookings} onAddBooking={handleAddBooking} />
-            <button onClick={() => setShowLogin(true)} className="absolute top-4 right-4 z-50 p-2 text-white/10 hover:text-white/50 transition-colors rounded-full" title="Acceso Admin"><Lock size={16}/></button>
+            <button onClick={() => setShowLogin(true)} className="absolute top-[calc(env(safe-area-inset-top)+1rem)] right-16 md:right-4 z-[60] p-2 text-white/20 hover:text-white/70 transition-colors rounded-full" title="Acceso Admin"><Lock size={16}/></button>
         </div>
     );
   }
@@ -302,10 +388,10 @@ const App = () => {
   return (
     <>
         <NotificationToast message={toast} onClose={() => setToast(null)} />
-        <InstallPWA /> {/* <--- LÍNEA AGREGADA 3: PWA para los administradores logueados */}
+        <InstallPWA config={config} />
         <Layout activeView={activeView} onChangeView={setActiveView} config={config} role={user.role} onLogout={handleLogout}>
             {activeView === 'dashboard' && <Dashboard bookings={bookings} products={products} config={config} />}
-            {activeView === 'bookings' && <BookingModule bookings={bookings} courts={courts} config={config} onUpdateStatus={handleUpdateStatus} onUpdateBooking={handleUpdateBooking} onAddBooking={handleAddBooking} />}
+            {activeView === 'bookings' && <BookingModule bookings={bookings} courts={courts} config={config} onUpdateStatus={handleUpdateStatus} onUpdateBooking={handleUpdateBooking} onAddBooking={handleAddBooking} onConvertToSeries={handleConvertToSeries} />}
             {activeView === 'pos' && <POSModule products={products} config={config} courts={courts} activeTabs={activeTabs} onProcessSale={handleProcessSale} onUpdateActiveTab={updateActiveTab} />}
             {activeView === 'inventory' && <InventoryModule products={products} config={config} onAddProduct={handleAddProduct} onUpdateProduct={handleUpdateProduct} onDeleteProduct={handleDeleteProduct} />}
             {activeView === 'activity' && <ActivityModule activities={activities} config={config} />}
@@ -320,5 +406,11 @@ const App = () => {
     </>
   );
 };
+
+const App = () => (
+  <DialogProvider>
+    <AppContent />
+  </DialogProvider>
+);
 
 export default App;

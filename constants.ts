@@ -1,14 +1,15 @@
 import { Booking, BookingStatus, ClubConfig, Court, Product, User, ActivityLogEntry } from './types';
+import { getArgentinaTodayStr } from './utils/date';
 
 export const MOCK_USERS: User[] = [
   { id: 'u1', name: 'Administrador', username: 'admin', password: '123', role: 'ADMIN' },
-  { id: 'u2', name: 'Operador Mañana', username: 'operador', password: '123', role: 'OPERATOR' },
+  { id: 'u2', name: 'Operador Turno', username: 'operador', password: '123', role: 'OPERATOR' },
 ];
 
 export const MOCK_COURTS: Court[] = [
   { 
     id: 'c1', 
-    name: 'Cancha Central (WPT)', 
+    name: 'Cancha 1', 
     type: 'Indoor', 
     surfaceColor: 'blue', 
     status: 'AVAILABLE',
@@ -51,8 +52,8 @@ export const MOCK_COURTS: Court[] = [
 ];
 
 export const MOCK_PRODUCTS: Product[] = [
-  { id: 'p1', name: 'Pelotas Bullpadel (Tubo x3)', category: 'Accesorios', price: 12000, stock: 50, minStockAlert: 10, imageUrl: 'https://picsum.photos/200/200?random=1' },
-  { id: 'p2', name: 'Gatorade 500ml', category: 'Bebidas', price: 2500, stock: 24, minStockAlert: 12, imageUrl: 'https://picsum.photos/200/200?random=2' },
+  { id: 'p1', name: 'Pelotas (Tubo x3)', category: 'Accesorios', price: 12000, stock: 50, minStockAlert: 10, imageUrl: 'https://picsum.photos/200/200?random=1' },
+  { id: 'p2', name: 'Bebida Isotónica 500ml', category: 'Bebidas', price: 2500, stock: 24, minStockAlert: 12, imageUrl: 'https://picsum.photos/200/200?random=2' },
   { id: 'p3', name: 'Alquiler Paleta', category: 'Servicios', price: 3000, stock: 10, minStockAlert: 0, imageUrl: 'https://picsum.photos/200/200?random=3' },
   { id: 'p4', name: 'Agua Mineral', category: 'Bebidas', price: 1500, stock: 100, minStockAlert: 20, imageUrl: 'https://picsum.photos/200/200?random=4' },
 ];
@@ -60,17 +61,15 @@ export const MOCK_PRODUCTS: Product[] = [
 export const MOCK_ACTIVITY: ActivityLogEntry[] = [
   { id: 'a1', type: 'SYSTEM', description: 'Inicio de sistema', timestamp: new Date(Date.now() - 10000000).toISOString(), user: 'Sistema' },
   { id: 'a2', type: 'SHIFT', description: 'Apertura de Caja', timestamp: new Date(Date.now() - 9000000).toISOString(), user: 'admin', amount: 5000 },
-  { id: 'a3', type: 'BOOKING', description: 'Nueva Reserva: Juan Pérez (Cancha 1)', timestamp: new Date(Date.now() - 7200000).toISOString(), user: 'admin', amount: 20000 },
-  { id: 'a4', type: 'SALE', description: 'Venta POS: 2x Gatorade', timestamp: new Date(Date.now() - 3600000).toISOString(), user: 'operador', amount: 5000 },
+  { id: 'a3', type: 'BOOKING', description: 'Nueva Reserva: Cliente Demo (Cancha 1)', timestamp: new Date(Date.now() - 7200000).toISOString(), user: 'admin', amount: 20000 },
+  { id: 'a4', type: 'SALE', description: 'Venta POS: 2x Bebida Isotónica', timestamp: new Date(Date.now() - 3600000).toISOString(), user: 'operador', amount: 5000 },
 ];
 
-// Helper to create default schedule (Mon-Sun, 08:00 to 23:00 open)
 const createDefaultSchedule = () => {
   const schedule: boolean[][] = [];
   for (let d = 0; d < 7; d++) {
     const dayHours: boolean[] = [];
     for (let h = 0; h < 24; h++) {
-      // Open from 9 (09:00) to 23 (23:00)
       dayHours.push(h >= 9 && h <= 23);
     }
     schedule.push(dayHours);
@@ -79,31 +78,26 @@ const createDefaultSchedule = () => {
 };
 
 export const INITIAL_CONFIG: ClubConfig = {
-  name: 'World Padel Center',
+  name: import.meta.env.VITE_CLUB_NAME || 'Club de Pádel',
   logoUrl: undefined,
   schedule: createDefaultSchedule(),
   slotDuration: 30,
   courtColorTheme: 'blue',
-  ownerPhone: '5491100000000',
+  ownerPhone: import.meta.env.VITE_CLUB_PHONE || '',
   bookingBackgroundImage: 'https://images.unsplash.com/photo-1554068865-24cecd4e34b8?q=80&w=2670&auto=format&fit=crop',
-  ads: [
-    {
-        id: 'ad1',
-        imageUrl: 'https://images.unsplash.com/photo-1626245165977-2e635703b0c2?q=80&w=1000&auto=format&fit=crop',
-        linkUrl: 'https://google.com',
-        isActive: true
-    }
-  ],
+  gallery: [],
+  tournamentRanking: [],
+  ads: [],
   adRotationInterval: 5,
   promoActive: false,
-  promoText: '¡Gaseosa de Regalo!',
+  promoText: 'Promo Turno Largo',
   promoPrice: 20000,
-  mpAlias: 'ALIAS.PADEL.MP',
-  mpFeePercentage: 0 // <--- VALOR INICIAL
+  mpAlias: import.meta.env.VITE_CLUB_MP_ALIAS || '',
+  mpFeePercentage: 0
 };
 
 export const generateMockBookings = (): Booking[] => {
-  const today = new Date().toISOString().split('T')[0];
+  const today = getArgentinaTodayStr();
   return [
     {
       id: 'b1',
@@ -111,8 +105,8 @@ export const generateMockBookings = (): Booking[] => {
       date: today,
       time: '18:00',
       duration: 90,
-      customerName: 'Juan Pérez',
-      customerPhone: '1122334455',
+      customerName: 'Reserva Demo 1',
+      customerPhone: '',
       status: BookingStatus.CONFIRMED,
       price: 20000,
       isRecurring: false,
@@ -123,8 +117,8 @@ export const generateMockBookings = (): Booking[] => {
       date: today,
       time: '20:00',
       duration: 90,
-      customerName: 'Torneo Local',
-      customerPhone: '1199887766',
+      customerName: 'Reserva Demo 2',
+      customerPhone: '',
       status: BookingStatus.PENDING,
       price: 18000,
       isRecurring: true,

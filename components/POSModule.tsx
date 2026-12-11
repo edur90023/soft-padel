@@ -4,6 +4,7 @@ import { Search, ShoppingCart, Trash2, Plus, Minus, CreditCard, Banknote, QrCode
 import { Product, CartItem, ClubConfig, PaymentMethod, Court, ActiveTab } from '../types';
 import { COLOR_THEMES } from '../constants';
 import { createCartPreference } from '../services/mercadopago';
+import { useDialog } from './DialogProvider';
 
 interface POSModuleProps {
   products: Product[];
@@ -19,6 +20,7 @@ const formatMoney = (amount?: number | null) => {
 };
 
 export const POSModule: React.FC<POSModuleProps> = ({ products, config, courts, activeTabs, onProcessSale, onUpdateActiveTab }) => {
+  const { showAlert, showConfirm } = useDialog();
   const [cart, setCart] = useState<CartItem[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -45,11 +47,17 @@ export const POSModule: React.FC<POSModuleProps> = ({ products, config, courts, 
   };
 
   const addToCart = (product: Product) => {
-    if (product.stock <= 0) return alert("No hay stock disponible.");
+    if (product.stock <= 0) {
+      void showAlert("No hay stock disponible para este producto.", "Sin stock");
+      return;
+    }
     const existing = cart.find(item => item.id === product.id);
     let newCart;
     if (existing) {
-      if (existing.quantity >= product.stock) { alert(`Stock máximo alcanzado (${product.stock})`); return; }
+      if (existing.quantity >= product.stock) {
+        void showAlert(`Stock máximo alcanzado (${product.stock} unidades).`, "Límite de stock");
+        return;
+      }
       newCart = cart.map(item => item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item);
     } else {
       newCart = [...cart, { ...product, quantity: 1 }];
@@ -60,7 +68,7 @@ export const POSModule: React.FC<POSModuleProps> = ({ products, config, courts, 
   // EFECTO PARA ESCUCHAR EL LECTOR DE CÓDIGOS DE BARRAS (Preservado íntegro)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+        if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) {
             return;
         }
 
@@ -100,7 +108,10 @@ export const POSModule: React.FC<POSModuleProps> = ({ products, config, courts, 
         const original = products.find(p => p.id === productId);
         const maxStock = original ? original.stock : item.stock;
         const newQty = item.quantity + delta;
-        if (delta > 0 && newQty > maxStock) { alert(`No puedes superar el stock (${maxStock})`); return item; }
+        if (delta > 0 && newQty > maxStock) {
+          void showAlert(`No puedes superar el stock disponible (${maxStock}).`, "Límite de stock");
+          return item;
+        }
         return { ...item, quantity: Math.max(1, newQty) };
       }
       return item;
@@ -118,17 +129,29 @@ export const POSModule: React.FC<POSModuleProps> = ({ products, config, courts, 
   );
 
   // --- LÓGICA DE PERSISTENCIA POR CANCHA ---
-  const handleSaveToCourt = () => {
-    if (!selectedCourtId) return alert("Selecciona una cancha");
-    if (cart.length === 0) return alert("El carrito está vacío");
+  const handleSaveToCourt = async () => {
+    if (!selectedCourtId) {
+      await showAlert("Selecciona una cancha para asignar el consumo.", "Falta cancha");
+      return;
+    }
+    if (cart.length === 0) {
+      await showAlert("El carrito está vacío.", "Sin productos");
+      return;
+    }
     onUpdateActiveTab(selectedCourtId, cart);
     setCart([]);
     setSelectedCourtId('');
-    alert("Consumos guardados en la cuenta de la cancha.");
+    await showAlert("Consumos guardados en la cuenta de la cancha.", "Cuenta actualizada");
   };
 
-  const loadTab = (tab: ActiveTab) => {
-      if (cart.length > 0 && !confirm("Se reemplazará el carrito actual con los consumos de la cancha. ¿Continuar?")) return;
+  const loadTab = async (tab: ActiveTab) => {
+      if (cart.length > 0) {
+          const ok = await showConfirm("Se reemplazará el carrito actual con los consumos de la cancha. ¿Continuar?", {
+              title: 'Cargar cuenta de cancha',
+              confirmLabel: 'Continuar'
+          });
+          if (!ok) return;
+      }
       setCart(tab.items);
       setSelectedCourtId(tab.id);
   };
@@ -155,7 +178,7 @@ export const POSModule: React.FC<POSModuleProps> = ({ products, config, courts, 
   };
 
   return (
-    <div className="flex flex-col lg:flex-row h-[calc(100vh-100px)] gap-6 animate-in fade-in duration-500">
+    <div className="flex flex-col lg:flex-row lg:h-[calc(100dvh-100px)] gap-6 animate-in fade-in duration-500 pb-20 lg:pb-0">
       
       {/* Catálogo de Productos */}
       <div className="flex-1 flex flex-col bg-slate-900/60 backdrop-blur-md rounded-2xl border border-white/10 shadow-xl overflow-hidden">
@@ -375,15 +398,14 @@ export const POSModule: React.FC<POSModuleProps> = ({ products, config, courts, 
                               </div>
                           </div>
                           
-                          <button 
-                              onClick={() => {
-                                  const text = `Hola! Para tu compra de $${formatMoney(finalTotal)}, por favor transferí al alias: *${config.mpAlias}* y envianos el comprobante.`;
-                                  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
-                              }}
+                          <a
+                              href={`https://wa.me/?text=${encodeURIComponent(`Hola! Para tu compra de $${formatMoney(finalTotal)}, por favor transferí al alias: *${config.mpAlias}* y envianos el comprobante.`)}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
                               className="w-full bg-green-600 hover:bg-green-500 text-white font-black py-3.5 rounded-xl flex items-center justify-center gap-2 text-sm shadow-lg shadow-green-900/20 transition-all uppercase tracking-tighter"
                           >
                               <Share2 size={18}/> Compartir por WhatsApp
-                          </button>
+                          </a>
                       </div>
                   )}
 

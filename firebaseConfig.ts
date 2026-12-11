@@ -1,5 +1,5 @@
-import { initializeApp } from 'firebase/app';
-import { getFirestore } from 'firebase/firestore';
+import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
+import { getFirestore, Firestore } from 'firebase/firestore';
 
 // Usamos import.meta.env para acceder a las variables en Vite
 const firebaseConfig = {
@@ -11,10 +11,20 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID
 };
 
-// Validación simple para avisar si falta configuración
-if (!firebaseConfig.apiKey) {
-  console.error("⚠️ FIREBASE NO CONFIGURADO: Faltan las variables de entorno.");
+export const isFirebaseConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
+
+let db: Firestore | null = null;
+
+if (isFirebaseConfigured) {
+  try {
+    const app: FirebaseApp = getApps().length ? getApp() : initializeApp(firebaseConfig);
+    db = getFirestore(app);
+  } catch (error) {
+    console.warn("⚠️ Error inicializando Firebase, usando modo local en memoria:", error);
+    db = null;
+  }
+} else {
+  console.warn("⚠️ FIREBASE NO CONFIGURADO: Faltan las variables de entorno. Modo local activo.");
 }
 
-const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app);
+export { db };

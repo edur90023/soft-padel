@@ -1,5 +1,5 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
-import { getFirestore } from "firebase/firestore";
+import { getFirestore, Firestore } from "firebase/firestore";
 
 // Credenciales de tu Panel SaaS (Centrol-Soft / Panel-Soft)
 const licenseConfig = {
@@ -11,13 +11,21 @@ const licenseConfig = {
   appId: import.meta.env.VITE_LICENSE_APP_ID
 };
 
-const appName = "LicenseCheckApp";
-let licenseApp;
+export const isLicenseConfigured = Boolean(licenseConfig.apiKey && licenseConfig.projectId);
 
-if (!getApps().some(app => app.name === appName)) {
-  licenseApp = initializeApp(licenseConfig, appName);
-} else {
-  licenseApp = getApp(appName);
+const appName = "LicenseCheckApp";
+let licenseDb: Firestore | null = null;
+
+if (isLicenseConfigured) {
+  try {
+    const licenseApp = !getApps().some(app => app.name === appName)
+      ? initializeApp(licenseConfig, appName)
+      : getApp(appName);
+    licenseDb = getFirestore(licenseApp);
+  } catch (error) {
+    console.warn("Error inicializando servicio de licencias:", error);
+    licenseDb = null;
+  }
 }
 
-export const licenseDb = getFirestore(licenseApp);
+export { licenseDb };

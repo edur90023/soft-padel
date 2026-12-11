@@ -3,6 +3,8 @@ import { Booking, ActivityLogEntry, Expense, MonthlySummary } from '../types';
 import { DollarSign, TrendingDown, TrendingUp, Wallet, Plus, Trash2, Calendar, FileText, Archive, RefreshCw, Download, FileSpreadsheet, History, AlertTriangle, X } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts';
 import { subscribeSummaries, runMaintenance, resetFinancialData } from '../services/firestore';
+import { getArgentinaTodayStr, isoToArgentinaDateStr } from '../utils/date';
+import { useDialog } from './DialogProvider';
 
 interface ReportsModuleProps {
     bookings: Booking[];
@@ -15,9 +17,10 @@ interface ReportsModuleProps {
 const formatMoney = (val: number) => val.toLocaleString('es-AR', { style: 'currency', currency: 'ARS' });
 
 export const ReportsModule: React.FC<ReportsModuleProps> = ({ bookings, activities, expenses, onAddExpense, onDeleteExpense }) => {
+    const { showAlert, showConfirm, showPrompt } = useDialog();
     // Estado para formulario de gastos
     const [newExpense, setNewExpense] = useState<Partial<Expense>>({
-        date: new Date().toISOString().split('T')[0],
+        date: getArgentinaTodayStr(),
         category: 'Varios',
         description: '',
         amount: 0
@@ -60,10 +63,9 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({ bookings, activiti
             (act.type === 'SALE' || act.type === 'BOOKING')
         );
 
-        const turnExpenses = expenses.filter(e => {
-            const expTime = new Date(`${e.date}T12:00:00`).getTime();
-            return expTime >= new Date(openEvent.timestamp).getTime() && expTime <= new Date(closeEvent.timestamp).getTime();
-        });
+        const openDateStr = isoToArgentinaDateStr(openEvent.timestamp);
+        const closeDateStr = isoToArgentinaDateStr(closeEvent.timestamp);
+        const turnExpenses = expenses.filter(e => e.date >= openDateStr && e.date <= closeDateStr);
 
         return {
             openTime: openEvent.timestamp,
@@ -77,26 +79,36 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({ bookings, activiti
 
     // Ejecutar limpieza manual (Mantenimiento)
     const handleRunMaintenance = async () => {
-        if (confirm("Esta acción compactará los registros de actividad de más de 15 días en un resumen mensual para ahorrar espacio en la base de datos. Los detalles individuales antiguos se borrarán, pero el total se mantendrá. ¿Deseas continuar?")) {
+        const ok = await showConfirm(
+            "Esta acción compactará los registros de actividad de más de 15 días en un resumen mensual para ahorrar espacio en la base de datos. Los detalles individuales antiguos se borrarán, pero el total se mantendrá.",
+            { title: 'Optimización de base de datos', confirmLabel: 'Continuar' }
+        );
+        if (ok) {
             setIsMaintenanceRunning(true);
             await runMaintenance();
             setIsMaintenanceRunning(false);
-            alert("Mantenimiento finalizado exitosamente.");
+            await showAlert("Mantenimiento finalizado exitosamente.", "Optimización completa");
         }
     };
 
     // NUEVO: Puesta a cero total
     const handleResetFinances = async () => {
-        const pass = prompt("ATENCIÓN CRÍTICA: Esta acción borrará TODO el historial financiero (ingresos, gastos y cierres). Los turnos y productos NO se borrarán. Escribe 'BORRAR TODO' para confirmar:");
+        const pass = await showPrompt(
+            "ATENCIÓN CRÍTICA: Esta acción borrará TODO el historial financiero (ingresos, gastos y cierres). Los turnos y productos NO se borrarán.\n\nEscribe 'BORRAR TODO' para confirmar:",
+            { title: 'Puesta a cero financiera', placeholder: 'BORRAR TODO', confirmLabel: 'Reiniciar finanzas', danger: true }
+        );
         if (pass === 'BORRAR TODO') {
             await resetFinancialData();
-            alert("Finanzas reiniciadas con éxito.");
+            await showAlert("Finanzas reiniciadas con éxito.", "Reinicio completado");
         }
     };
 
     // --- FUNCIÓN: EXPORTAR A CSV (ORIGINAL PRESERVADA) ---
-    const handleExportCSV = () => {
-        if (bookings.length === 0) return alert("No hay reservas para exportar.");
+    const handleExportCSV = async () => {
+        if (bookings.length === 0) {
+            await showAlert("No hay reservas para exportar.", "Sin datos");
+            return;
+        }
 
         const headers = ['ID Reserva', 'Fecha', 'Hora', 'Cancha', 'Cliente', 'Telefono', 'Precio', 'Estado', 'Metodo Pago', 'Fijo'];
         
@@ -121,7 +133,7 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({ bookings, activiti
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.setAttribute('download', `reservas_club_${new Date().toISOString().split('T')[0]}.csv`);
+        link.setAttribute('download', `reservas_club_${getArgentinaTodayStr()}.csv`);
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
@@ -319,7 +331,7 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({ bookings, activiti
                                     required 
                                     placeholder="0.00" 
                                     value={newExpense.amount || ''} 
-                                    onChange={e => setNewExpense({...newExpense, amount: parseFloat(e.target.value)})} 
+                                    onChange={e => setNewExpense({...newExpense, amount: parseFloat(e.target.value) || 0})} 
                                     className="w-full bg-slate-950/50 border border-white/10 rounded-xl p-3 text-white font-mono font-bold text-lg focus:ring-2 focus:ring-red-500/50 outline-none transition-all"
                                 />
                             </div>

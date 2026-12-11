@@ -1,8 +1,9 @@
 import React, { useMemo } from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, AreaChart, Area, CartesianGrid } from 'recharts';
-import { TrendingUp, Users, AlertCircle, CalendarClock } from 'lucide-react';
+import { TrendingUp, AlertCircle, CalendarClock } from 'lucide-react';
 import { Booking, Product, ClubConfig, BookingStatus } from '../types';
 import { COLOR_THEMES } from '../constants';
+import { getArgentinaTodayStr, addDaysToDateStr } from '../utils/date';
 
 interface DashboardProps {
   bookings: Booking[];
@@ -10,22 +11,13 @@ interface DashboardProps {
   config: ClubConfig;
 }
 
-const getTodayStr = () => {
-    return new Date().toLocaleDateString('es-AR', {
-        timeZone: 'America/Argentina/Buenos_Aires',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit'
-    }).split('/').reverse().join('-');
-};
-
 const formatMoney = (amount?: number | null) => {
     return (amount || 0).toLocaleString();
 };
 
 export const Dashboard: React.FC<DashboardProps> = ({ bookings, products, config }) => {
-  const theme = COLOR_THEMES[config.courtColorTheme];
-  const todayStr = getTodayStr();
+  const theme = COLOR_THEMES[config.courtColorTheme] || COLOR_THEMES.blue;
+  const todayStr = getArgentinaTodayStr();
 
   const lowStockProducts = products.filter(p => (p.stock || 0) <= (p.minStockAlert || 0));
   const todayBookings = bookings.filter(b => b.date === todayStr && b.status !== BookingStatus.CANCELLED);
@@ -35,9 +27,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ bookings, products, config
       return acc + (isPaidOrConfirmed ? (curr.price || 0) : 0);
   }, 0);
 
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  const yesterdayStr = yesterday.toISOString().split('T')[0];
+  const yesterdayStr = addDaysToDateStr(todayStr, -1);
   const yesterdayRevenue = bookings
     .filter(b => b.date === yesterdayStr && (b.status === BookingStatus.CONFIRMED || (b.paymentMethod !== undefined && b.paymentMethod !== null)))
     .reduce((acc, curr) => acc + (curr.price || 0), 0);
@@ -49,15 +39,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ bookings, products, config
       const days = ['Dom', 'Lun', 'Mar', 'Mie', 'Jue', 'Vie', 'Sab'];
       const data = [];
       for (let i = 6; i >= 0; i--) {
-          const d = new Date();
-          d.setDate(d.getDate() - i);
-          const dStr = d.toISOString().split('T')[0];
+          const dStr = addDaysToDateStr(todayStr, -i);
+          const d = new Date(`${dStr}T12:00:00`);
           const dailyBookings = bookings.filter(b => b.date === dStr && b.status !== BookingStatus.CANCELLED);
           const dailyTotal = dailyBookings.reduce((acc, curr) => acc + (curr.status === BookingStatus.CONFIRMED || (curr.paymentMethod !== undefined && curr.paymentMethod !== null) ? (curr.price || 0) : 0), 0);
           data.push({ name: days[d.getDay()], fullDate: dStr, ventas: dailyTotal, reservas: dailyBookings.length });
       }
       return data;
-  }, [bookings]);
+  }, [bookings, todayStr]);
 
   const upcomingBookings = useMemo(() => {
       return bookings

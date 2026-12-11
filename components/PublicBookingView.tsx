@@ -25,14 +25,17 @@ import {
   HelpCircle, 
   Image as ImageIcon
 } from 'lucide-react';
-import { Court, Booking, ClubConfig, BookingStatus, TournamentPlayer } from '../types';
+import { Court, Booking, ClubConfig, BookingStatus } from '../types';
 import { COLOR_THEMES } from '../constants';
+import { getArgentinaTodayStr, getArgentinaNow, addDaysToDateStr, isSafeHttpUrl } from '../utils/date';
+import { hasBookingConflict } from '../services/firestore';
+import { useDialog } from './DialogProvider';
 
 interface PublicBookingViewProps {
   config: ClubConfig;
   courts: Court[];
   bookings: Booking[];
-  onAddBooking: (booking: Booking) => void;
+  onAddBooking: (booking: Booking) => Promise<boolean> | boolean | void;
 }
 
 interface TimeSlot {
@@ -42,12 +45,8 @@ interface TimeSlot {
     realDate: string;   
 }
 
-const getArgentinaDate = () => {
-    return new Date(new Date().toLocaleString("en-US", {timeZone: "America/Argentina/Buenos_Aires"}));
-};
-
 const isTimeInPast = (slotDateStr: string, timeStr: string) => {
-    const now = getArgentinaDate();
+    const now = getArgentinaNow();
     const [h, m] = timeStr.split(':').map(Number);
     const [year, month, day] = slotDateStr.split('-').map(Number);
     const slotDate = new Date(year, month - 1, day, h, m);
@@ -55,20 +54,22 @@ const isTimeInPast = (slotDateStr: string, timeStr: string) => {
 };
 
 export const PublicBookingView: React.FC<PublicBookingViewProps> = ({ config, courts, bookings, onAddBooking }) => {
+  const { showAlert } = useDialog();
   const [step, setStep] = useState<'DATE' | 'SLOTS' | 'COURT_SELECT' | 'FORM' | 'SUCCESS' | 'GALLERY' | 'RANKING'>('DATE');
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const [selectedDate, setSelectedDate] = useState(getArgentinaTodayStr());
   const [selectedSlotIds, setSelectedSlotIds] = useState<string[]>([]); 
   const [selectedCourtId, setSelectedCourtId] = useState<string | null>(null);
   const [customerData, setCustomerData] = useState({ name: '', phone: '' });
   const [isAgreed, setIsAgreed] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [currentAdIndex, setCurrentAdIndex] = useState(0);
+  const [lastWhatsappUrl, setLastWhatsappUrl] = useState<string | null>(null);
 
   // --- ESTADO PARA LAS PESTAÑAS DE CATEGORÍA ---
   const [rankingCategory, setRankingCategory] = useState<string>('Todas');
 
-  const activeAds = useMemo(() => config.ads.filter(ad => ad.isActive), [config.ads]);
-  const theme = COLOR_THEMES[config.courtColorTheme];
+  const activeAds = useMemo(() => (config.ads || []).filter(ad => ad.isActive), [config.ads]);
+  const theme = COLOR_THEMES[config.courtColorTheme] || COLOR_THEMES.blue;
 
   useEffect(() => {
       if (activeAds.length <= 1) return;
@@ -79,11 +80,10 @@ export const PublicBookingView: React.FC<PublicBookingViewProps> = ({ config, co
   }, [activeAds, config.adRotationInterval]);
 
   const handleDateChange = (days: number) => {
-    const d = new Date(selectedDate + 'T12:00:00');
-    d.setDate(d.getDate() + days);
-    const today = new Date(); today.setHours(0,0,0,0);
-    if (d < today) return;
-    setSelectedDate(d.toISOString().split('T')[0]);
+    const nextStr = addDaysToDateStr(selectedDate, days);
+    const todayStr = getArgentinaTodayStr();
+    if (nextStr < todayStr) return;
+    setSelectedDate(nextStr);
     setSelectedSlotIds([]);
     setSelectedCourtId(null);
   };
@@ -91,9 +91,8 @@ export const PublicBookingView: React.FC<PublicBookingViewProps> = ({ config, co
   const generatedSlots = useMemo(() => {
       const slots: TimeSlot[] = [];
       const baseDateObj = new Date(selectedDate + 'T12:00:00');
-      const nextDateObj = new Date(baseDateObj);
-      nextDateObj.setDate(nextDateObj.getDate() + 1);
-      const nextDateStr = nextDateObj.toISOString().split('T')[0];
+      const nextDateStr = addDaysToDateStr(selectedDate, 1);
+      const nextDateObj = new Date(nextDateStr + 'T12:00:00');
       const getConfigDayIndex = (date: Date) => { const jsDay = date.getDay(); return jsDay === 0 ? 6 : jsDay - 1; };
       const todayIndex = getConfigDayIndex(baseDateObj);
       const nextDayIndex = getConfigDayIndex(nextDateObj);
@@ -140,10 +139,31 @@ export const PublicBookingView: React.FC<PublicBookingViewProps> = ({ config, co
   const toggleSlotSelection = (slotId: string) => {
       setSelectedCourtId(null);
       if (selectedSlotIds.includes(slotId)) {
-          setSelectedSlotIds(prev => prev.filter(id => id !== slotId));
+          const remaining = selectedSlotIds.filter(id => id !== slotId);
+          // Si al quitar un bloque intermedio quedan bloques separados, conservamos desde el principio hasta antes del quitado
+          if (remaining.length <= 1) {
+              setSelectedSlotIds(remaining);
+              return;
+          }
+          const indices = remaining.map(id => generatedSlots.findIndex(s => s.id === id)).sort((a, b) => a - b);
+          const isContiguous = indices.every((idx, i) => i === 0 || idx === indices[i - 1] + 1);
+          if (isContiguous) {
+              setSelectedSlotIds(remaining);
+          } else {
+              const removedIdx = generatedSlots.findIndex(s => s.id === slotId);
+              setSelectedSlotIds(generatedSlots.filter((s, idx) => remaining.includes(s.id) && idx < removedIdx).map(s => s.id));
+          }
       } else {
+          if (selectedSlotIds.length === 0) {
+              setSelectedSlotIds([slotId]);
+              return;
+          }
           const newIds = [...selectedSlotIds, slotId];
-          setSelectedSlotIds(generatedSlots.filter(s => newIds.includes(s.id)).map(s => s.id));
+          const ordered = generatedSlots.filter(s => newIds.includes(s.id));
+          const indices = ordered.map(s => generatedSlots.findIndex(g => g.id === s.id));
+          const isContiguous = indices.every((idx, i) => i === 0 || idx === indices[i - 1] + 1);
+          // Si elige un horario no consecutivo, inicia nueva selección desde ese bloque
+          setSelectedSlotIds(isContiguous ? ordered.map(s => s.id) : [slotId]);
       }
   };
 
@@ -158,21 +178,42 @@ export const PublicBookingView: React.FC<PublicBookingViewProps> = ({ config, co
       return true;
   }, [selectedSlotIds, generatedSlots, config.promoActive]);
 
-  const totalPrice = isPromoEligible ? config.promoPrice : selectedCourtId ? (courts.find(c => c.id === selectedCourtId)?.basePrice || 0) * selectedSlotIds.length : 0;
   const totalDurationMinutes = selectedSlotIds.length * 30;
+  const calcCourtPrice = (court?: Court) => court ? Math.round((court.basePrice / 90) * totalDurationMinutes) : 0;
+  const totalPrice = isPromoEligible ? config.promoPrice : selectedCourtId ? calcCourtPrice(courts.find(c => c.id === selectedCourtId)) : 0;
 
-  const handleConfirmBooking = () => {
+  const handleConfirmBooking = async () => {
       const startSlot = generatedSlots.find(s => s.id === selectedSlotIds[0]);
       const court = courts.find(c => c.id === selectedCourtId);
       if (!startSlot || !court) return;
-      onAddBooking({
+
+      const candidate: Booking = {
           id: `web-${Date.now()}`, courtId: selectedCourtId!, date: startSlot.realDate,
-          time: startSlot.time, duration: totalDurationMinutes, customerName: customerData.name,
-          customerPhone: customerData.phone, status: BookingStatus.PENDING, price: totalPrice, isRecurring: false
-      });
+          time: startSlot.time, duration: totalDurationMinutes, customerName: customerData.name.trim(),
+          customerPhone: customerData.phone.trim(), status: BookingStatus.PENDING, price: totalPrice, isRecurring: false
+      };
+
+      if (hasBookingConflict(bookings, candidate)) {
+          await showAlert("El horario elegido acaba de ser ocupado. Por favor elige otro horario o cancha.", "Horario no disponible");
+          setStep('SLOTS');
+          setSelectedSlotIds([]);
+          setSelectedCourtId(null);
+          return;
+      }
+
+      const ok = await onAddBooking(candidate);
+      if (ok === false) {
+          setStep('SLOTS');
+          setSelectedSlotIds([]);
+          setSelectedCourtId(null);
+          return;
+      }
+
+      const msg = `Hola! Reserva en *${config.name}*\n👤 *Cliente:* ${customerData.name.trim()}\n📅 *Fecha:* ${startSlot.realDate}\n⏰ *Hora:* ${startSlot.time}\n⏳ *Duración:* ${totalDurationMinutes} min\n🏟 *Cancha:* ${court.name}\n💰 *Total:* $${totalPrice.toLocaleString()}${isPromoEligible ? `\n🎁 *PROMO:* ${config.promoText}` : ''}`;
+      const cleanPhone = (config.ownerPhone || '').replace(/[^0-9]/g, '');
+      const waUrl = cleanPhone.length >= 6 ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}` : null;
+      setLastWhatsappUrl(waUrl);
       setStep('SUCCESS');
-      const msg = `Hola! Reserva en *${config.name}*%0A👤 *Cliente:* ${customerData.name}%0A📅 *Fecha:* ${startSlot.realDate}%0A⏰ *Hora:* ${startSlot.time}%0A⏳ *Duración:* ${totalDurationMinutes} min%0A🏟 *Cancha:* ${court.name}%0A💰 *Total:* $${totalPrice.toLocaleString()}${isPromoEligible ? `%0A🎁 *PROMO:* ${config.promoText}` : ''}`;
-      setTimeout(() => window.open(`https://wa.me/${config.ownerPhone.replace('+', '')}?text=${msg}`, '_blank'), 500);
   };
 
   // --- LÓGICA DE FILTRADO DEL RANKING ---
@@ -182,7 +223,7 @@ export const PublicBookingView: React.FC<PublicBookingViewProps> = ({ config, co
   }, [config.tournamentRanking]);
 
   const filteredRanking = useMemo(() => {
-      const players = config.tournamentRanking || [];
+      const players = [...(config.tournamentRanking || [])];
       if (rankingCategory === 'Todas') return players.sort((a,b) => b.points - a.points);
       return players.filter(p => p.category === rankingCategory).sort((a,b) => b.points - a.points);
   }, [config.tournamentRanking, rankingCategory]);
@@ -190,14 +231,15 @@ export const PublicBookingView: React.FC<PublicBookingViewProps> = ({ config, co
 
   const renderAd = () => {
     if (activeAds.length === 0) return null;
-    const ad = activeAds[currentAdIndex];
+    const ad = activeAds[currentAdIndex % activeAds.length];
+    const safeLink = isSafeHttpUrl(ad.linkUrl) ? ad.linkUrl : null;
     return (
         <div className="relative w-full aspect-video rounded-2xl overflow-hidden shadow-lg border border-white/10 group mt-6 shrink-0 transition-all duration-1000 ease-in-out bg-slate-900">
             <img src={ad.imageUrl} alt="Publicidad" className="w-full h-full object-cover transition-transform duration-[2000ms] group-hover:scale-105"/>
             <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>
             <div className="absolute top-3 right-3 bg-black/60 backdrop-blur-xl text-[8px] text-white/80 px-2 py-1 rounded-full border border-white/10 font-black uppercase tracking-widest">Destacado</div>
-            {ad.linkUrl && (
-                <a href={ad.linkUrl} target="_blank" rel="noopener noreferrer" className="absolute bottom-3 right-3 bg-white text-black p-2.5 rounded-xl shadow-lg hover:scale-110 active:scale-95 transition-all duration-300">
+            {safeLink && (
+                <a href={safeLink} target="_blank" rel="noopener noreferrer" className="absolute bottom-3 right-3 bg-white text-black p-2.5 rounded-xl shadow-lg hover:scale-110 active:scale-95 transition-all duration-300">
                     <ExternalLink size={16}/>
                 </a>
             )}
@@ -226,13 +268,25 @@ export const PublicBookingView: React.FC<PublicBookingViewProps> = ({ config, co
       return (
           <div className="h-full flex items-center justify-center p-6 bg-slate-950 relative overflow-hidden">
               <div className="absolute inset-0 bg-blue-600/10 blur-[100px] rounded-full animate-pulse"></div>
-              <div className="relative z-10 max-w-sm w-full bg-slate-900 border border-white/10 p-10 rounded-[3rem] shadow-2xl text-center animate-in zoom-in-95 duration-700">
+              <div className="relative z-10 max-w-sm w-full bg-slate-900 border border-white/10 p-8 sm:p-10 rounded-[3rem] shadow-2xl text-center animate-in zoom-in-95 duration-700">
                   <div className="w-24 h-24 bg-green-500/20 rounded-full flex items-center justify-center mx-auto mb-6 border border-green-500/30 shadow-[0_0_50px_rgba(34,197,94,0.3)]">
                       <CheckCircle size={48} className="text-green-500 animate-in zoom-in spin-in-12 duration-1000" strokeWidth={3} />
                   </div>
-                  <h2 className="text-3xl md:text-4xl font-black text-white mb-4 tracking-tighter uppercase italic leading-none">Turno <br/><span className="text-green-500">Enviado</span></h2>
-                  <p className="text-slate-400 mb-8 leading-relaxed text-xs font-bold uppercase tracking-widest">Abre WhatsApp para confirmar.</p>
-                  <button onClick={() => { setStep('DATE'); setSelectedSlotIds([]); setSelectedCourtId(null); setCustomerData({name:'', phone:''}); setIsAgreed(false); }} className="w-full bg-white text-slate-950 font-black py-4 rounded-2xl hover:bg-slate-200 transition-all uppercase tracking-widest shadow-xl active:scale-95 text-xs">Nueva Reserva</button>
+                  <h2 className="text-3xl md:text-4xl font-black text-white mb-4 tracking-tighter uppercase italic leading-none">Turno <br/><span className="text-green-500">Registrado</span></h2>
+                  <p className="text-slate-400 mb-6 leading-relaxed text-xs font-bold uppercase tracking-widest">
+                      {lastWhatsappUrl ? 'Envía el mensaje por WhatsApp para confirmar tu turno.' : 'Tu reserva quedó registrada en el sistema del club.'}
+                  </p>
+                  {lastWhatsappUrl && (
+                      <a
+                          href={lastWhatsappUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="w-full mb-3 bg-green-600 hover:bg-green-500 text-white font-black py-4 rounded-2xl transition-all uppercase tracking-widest shadow-xl active:scale-95 text-xs flex items-center justify-center gap-2"
+                      >
+                          <MessageCircle size={18} /> Enviar por WhatsApp
+                      </a>
+                  )}
+                  <button onClick={() => { setStep('DATE'); setSelectedSlotIds([]); setSelectedCourtId(null); setCustomerData({name:'', phone:''}); setIsAgreed(false); setLastWhatsappUrl(null); }} className="w-full bg-white text-slate-950 font-black py-4 rounded-2xl hover:bg-slate-200 transition-all uppercase tracking-widest shadow-xl active:scale-95 text-xs">Nueva Reserva</button>
               </div>
           </div>
       );
@@ -309,7 +363,7 @@ export const PublicBookingView: React.FC<PublicBookingViewProps> = ({ config, co
                 <div className="flex-1 flex flex-col min-h-0 relative bg-slate-900/20">
                     
                     {/* Header Mobile (CON FLECHA DE ATRÁS SIEMPRE VISIBLE) */}
-                    <div className="md:hidden p-4 sm:p-5 flex items-center justify-between shrink-0 relative bg-slate-950/80 backdrop-blur-xl border-b border-white/5 z-50">
+                    <div className="md:hidden p-4 pt-[calc(env(safe-area-inset-top)+1rem)] sm:p-5 flex items-center justify-between shrink-0 relative bg-slate-950/80 backdrop-blur-xl border-b border-white/5 z-50">
                         {step !== 'DATE' ? (
                             <button onClick={() => {
                                 if (step === 'SLOTS' || step === 'GALLERY' || step === 'RANKING') setStep('DATE');
@@ -437,7 +491,7 @@ export const PublicBookingView: React.FC<PublicBookingViewProps> = ({ config, co
                                                 </div>
                                                 
                                                 <div className="flex items-center gap-4 z-20 shrink-0">
-                                                    <span className="text-lg sm:text-xl font-black text-green-400 font-mono tracking-tighter">${(court.basePrice * selectedSlotIds.length).toLocaleString()}</span>
+                                                    <span className="text-lg sm:text-xl font-black text-green-400 font-mono tracking-tighter">${calcCourtPrice(court).toLocaleString()}</span>
                                                     {selectedCourtId === court.id ? (
                                                         <div className="bg-blue-500 text-white p-2 sm:p-3 rounded-xl shadow-md animate-in zoom-in">
                                                             <Check size={20} strokeWidth={3}/>
@@ -612,7 +666,7 @@ export const PublicBookingView: React.FC<PublicBookingViewProps> = ({ config, co
 
                     {/* --- FOOTER DE CONTROL PARA RESERVAS (Tamaño Seguro) --- */}
                     {(['DATE', 'SLOTS', 'COURT_SELECT', 'FORM'] as any).includes(step) && step !== 'DATE' && (
-                        <div className="bg-slate-950/95 backdrop-blur-2xl border-t border-white/10 p-5 md:p-8 shrink-0 z-50 shadow-2xl relative">
+                        <div className="bg-slate-950/95 backdrop-blur-2xl border-t border-white/10 p-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] md:p-8 shrink-0 z-50 shadow-2xl relative">
                             {isPromoEligible && (
                                 <div className="mb-4 max-w-sm mx-auto flex items-center justify-center gap-2 text-[9px] font-black text-orange-400 bg-orange-500/10 py-2 rounded-lg border border-orange-500/20 uppercase tracking-widest animate-pulse">
                                     <Flame size={14}/> {config.promoText || 'Promo Activada'} <Flame size={14}/>
@@ -644,9 +698,9 @@ export const PublicBookingView: React.FC<PublicBookingViewProps> = ({ config, co
                                     disabled={
                                         selectedSlotIds.length === 0 || 
                                         (step === 'COURT_SELECT' && !selectedCourtId) ||
-                                        (step === 'FORM' && (!customerData.name || !customerData.phone || !isAgreed))
+                                        (step === 'FORM' && (!customerData.name.trim() || !customerData.phone.trim() || !isAgreed))
                                     }
-                                    className={`w-full sm:w-auto px-8 py-3.5 rounded-xl font-black text-white transition-all flex items-center justify-center gap-2 uppercase tracking-widest text-sm shadow-lg ${ (selectedSlotIds.length > 0 && (step !== 'COURT_SELECT' || selectedCourtId) && (step !== 'FORM' || isAgreed)) ? 'bg-green-600 hover:bg-green-500 active:scale-95' : 'bg-slate-800 text-slate-600 border border-white/5 opacity-50' }`}
+                                    className={`w-full sm:w-auto px-8 py-3.5 rounded-xl font-black text-white transition-all flex items-center justify-center gap-2 uppercase tracking-widest text-sm shadow-lg ${ (selectedSlotIds.length > 0 && (step !== 'COURT_SELECT' || selectedCourtId) && (step !== 'FORM' || (customerData.name.trim() && customerData.phone.trim() && isAgreed))) ? 'bg-green-600 hover:bg-green-500 active:scale-95' : 'bg-slate-800 text-slate-600 border border-white/5 opacity-50' }`}
                                 >
                                     {step === 'FORM' ? <><MessageCircle size={18}/> Reservar</> : <>Siguiente <ChevronRight size={18}/></>}
                                 </button>
