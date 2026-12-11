@@ -5,6 +5,7 @@ import { COLOR_THEMES } from '../constants';
 import { createPreference } from '../services/mercadopago';
 import { getArgentinaTodayStr, addDaysToDateStr } from '../utils/date';
 import { useDialog } from './DialogProvider';
+import { getPriceUnitMinutes, calculateCourtPrice, formatDurationLabel } from '../utils/pricing';
 
 interface BookingModuleProps {
   bookings: Booking[];
@@ -242,7 +243,7 @@ export const BookingModule: React.FC<BookingModuleProps> = ({ bookings, courts, 
       </div>
 
       {isFormModalOpen && (
-          <BookingFormModal isOpen={isFormModalOpen} onClose={() => { setIsFormModalOpen(false); setEditingBooking(null); }} courts={courts} onSave={handleFormSave} initialDate={selectedDate} allBookings={bookings} editingBooking={editingBooking} />
+          <BookingFormModal isOpen={isFormModalOpen} onClose={() => { setIsFormModalOpen(false); setEditingBooking(null); }} courts={courts} config={config} onSave={handleFormSave} initialDate={selectedDate} allBookings={bookings} editingBooking={editingBooking} />
       )}
 
       {selectedBooking && (
@@ -362,8 +363,9 @@ export const BookingModule: React.FC<BookingModuleProps> = ({ bookings, courts, 
 };
 
 // --- COMPONENTE INTERNO: MODAL DE FORMULARIO ---
-const BookingFormModal = ({ isOpen, onClose, courts, onSave, initialDate, allBookings, editingBooking }: any) => {
+const BookingFormModal = ({ isOpen, onClose, courts, config, onSave, initialDate, allBookings, editingBooking }: any) => {
     const { showAlert } = useDialog();
+    const priceUnit = getPriceUnitMinutes(config);
     const isEditMode = !!editingBooking;
     const [form, setForm] = useState<Partial<Booking>>(isEditMode ? { ...editingBooking } : { 
         customerName: '', customerPhone: '', date: initialDate, time: '18:00', duration: 90, 
@@ -390,7 +392,7 @@ const BookingFormModal = ({ isOpen, onClose, courts, onSave, initialDate, allBoo
             ...prev, 
             courtId: cid, 
             duration: dur, 
-            price: c ? Math.round((c.basePrice / 90) * dur) : 0 
+            price: c ? calculateCourtPrice(c.basePrice, dur, priceUnit) : 0 
         }));
     };
 
@@ -452,27 +454,27 @@ const BookingFormModal = ({ isOpen, onClose, courts, onSave, initialDate, allBoo
                             <div className="flex flex-wrap gap-2">
                                 <button
                                     type="button"
-                                    onClick={() => setForm(prev => ({ ...prev, price: Math.round((selectedCourt.basePrice / 90) * (form.duration || 90)) }))}
+                                    onClick={() => setForm(prev => ({ ...prev, price: calculateCourtPrice(selectedCourt.basePrice, form.duration || 90, priceUnit) }))}
                                     className="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 border border-white/10 text-slate-200 hover:bg-slate-700"
                                 >
-                                    Base (${Math.round((selectedCourt.basePrice / 90) * (form.duration || 90)).toLocaleString()})
+                                    Base (${calculateCourtPrice(selectedCourt.basePrice, form.duration || 90, priceUnit).toLocaleString()})
                                 </button>
                                 {selectedCourt.isOffer1Active && (
                                     <button
                                         type="button"
-                                        onClick={() => setForm(prev => ({ ...prev, price: Math.round((selectedCourt.offer1Price / 90) * (form.duration || 90)) }))}
+                                        onClick={() => setForm(prev => ({ ...prev, price: calculateCourtPrice(selectedCourt.offer1Price, form.duration || 90, priceUnit) }))}
                                         className="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600/20 border border-blue-500/30 text-blue-300 hover:bg-blue-600/30"
                                     >
-                                        {selectedCourt.offer1Label || 'Tarifa 1'} (${Math.round((selectedCourt.offer1Price / 90) * (form.duration || 90)).toLocaleString()})
+                                        {selectedCourt.offer1Label || 'Tarifa 1'} (${calculateCourtPrice(selectedCourt.offer1Price, form.duration || 90, priceUnit).toLocaleString()})
                                     </button>
                                 )}
                                 {selectedCourt.isOffer2Active && (
                                     <button
                                         type="button"
-                                        onClick={() => setForm(prev => ({ ...prev, price: Math.round((selectedCourt.offer2Price / 90) * (form.duration || 90)) }))}
+                                        onClick={() => setForm(prev => ({ ...prev, price: calculateCourtPrice(selectedCourt.offer2Price, form.duration || 90, priceUnit) }))}
                                         className="px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-600/20 border border-purple-500/30 text-purple-300 hover:bg-purple-600/30"
                                     >
-                                        {selectedCourt.offer2Label || 'Tarifa 2'} (${Math.round((selectedCourt.offer2Price / 90) * (form.duration || 90)).toLocaleString()})
+                                        {selectedCourt.offer2Label || 'Tarifa 2'} (${calculateCourtPrice(selectedCourt.offer2Price, form.duration || 90, priceUnit).toLocaleString()})
                                     </button>
                                 )}
                             </div>
@@ -486,6 +488,11 @@ const BookingFormModal = ({ isOpen, onClose, courts, onSave, initialDate, allBoo
                         <div><label className="text-[10px] text-slate-500 uppercase font-bold">Precio Final</label><input type="number" required value={form.price} onChange={e => setForm({...form, price: parseFloat(e.target.value) || 0})} className="w-full bg-slate-800 border-white/10 rounded-lg p-3 text-white font-mono font-bold"/></div>
                         <div className="flex items-center gap-2 bg-slate-800 p-3 rounded-lg border border-white/10 h-[50px] cursor-pointer"><input type="checkbox" id="rec" checked={form.isRecurring} onChange={e => setForm({...form, isRecurring: e.target.checked})} className="rounded"/><label htmlFor="rec" className="text-[10px] text-slate-300 font-bold uppercase cursor-pointer">Fijo (8 Semanas)</label></div>
                     </div>
+                    {selectedCourt && (
+                        <p className="text-[11px] text-slate-400 bg-slate-800/50 border border-white/5 rounded-lg px-3 py-2">
+                            Cálculo automático: tarifa cada {priceUnit} min (${selectedCourt.basePrice.toLocaleString()}) aplicada a {formatDurationLabel(form.duration || 90)}. Puedes editar el monto manualmente.
+                        </p>
+                    )}
                     <button type="submit" className="w-full bg-blue-600 hover:bg-blue-500 text-white py-4 rounded-xl font-bold shadow-lg flex items-center justify-center gap-2 active:scale-95 transition-all">
                         <Save size={20} /> {isEditMode ? 'Guardar Cambios' : 'Crear Turno'}
                     </button>

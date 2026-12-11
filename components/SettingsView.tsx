@@ -3,9 +3,10 @@ import { ClubConfig, Court, User, Advertisement, TournamentPlayer } from '../typ
 import { 
     Settings, LayoutGrid, Activity, Calendar, Users, Megaphone, Flame, 
     Info, CreditCard, Percent, ImageIcon, CheckCircle, Plus, Edit2, Trash2, 
-    Eye, EyeOff, X, Upload, Trophy, Trash
+    Eye, EyeOff, X, Upload, Trophy, Trash, AlertTriangle, Clock
 } from 'lucide-react';
 import { useDialog } from './DialogProvider';
+import { getPriceUnitMinutes, calculateCourtPrice, PriceUnitMinutes } from '../utils/pricing';
 
 interface SettingsViewProps {
     config: ClubConfig;
@@ -52,6 +53,7 @@ const THEME_BUTTON_CLASSES: Record<'blue' | 'green' | 'red' | 'yellow', string> 
 
 export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, users, onUpdateConfig, onUpdateCourts, onUpdateUsers }) => {
     const { showAlert, showConfirm } = useDialog();
+    const priceUnit = getPriceUnitMinutes(config);
     const [newCourtName, setNewCourtName] = useState('');
     const [activeTab, setActiveTab] = useState<'general' | 'courts' | 'schedule' | 'users' | 'ads' | 'promos' | 'gallery' | 'ranking'>('general');
     
@@ -125,6 +127,32 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
     const handleDeleteCourt = async (id: string) => { 
         const ok = await showConfirm('¿Eliminar esta cancha de forma permanente?', { title: 'Eliminar cancha', danger: true, confirmLabel: 'Eliminar' });
         if (ok) onUpdateCourts(courts.filter(c => c.id !== id)); 
+    };
+
+    const handlePriceUnitChange = async (newUnit: PriceUnitMinutes) => {
+        if (newUnit === priceUnit) return;
+        const hasExistingPrices = courts.some(c => (c.basePrice || 0) > 0 || (c.offer1Price || 0) > 0 || (c.offer2Price || 0) > 0);
+        if (hasExistingPrices) {
+            const convert = await showConfirm(
+                `Estás cambiando la unidad de cobro de cada ${priceUnit} min a cada ${newUnit} min.\n\n¿Deseas convertir automáticamente los precios actuales de las canchas para mantener exactamente el mismo valor por hora y hora y media?`,
+                {
+                    title: 'Ajustar precios de canchas',
+                    confirmLabel: 'Sí, convertir precios',
+                    cancelLabel: 'No, mantener importes',
+                }
+            );
+            if (convert) {
+                const factor = newUnit / priceUnit;
+                const convertedCourts = courts.map(c => ({
+                    ...c,
+                    basePrice: Math.round((c.basePrice || 0) * factor),
+                    offer1Price: Math.round((c.offer1Price || 0) * factor),
+                    offer2Price: Math.round((c.offer2Price || 0) * factor),
+                }));
+                onUpdateCourts(convertedCourts);
+            }
+        }
+        onUpdateConfig({ ...config, priceUnitMinutes: newUnit });
     };
     
     const handleSaveUser = async (e: React.FormEvent) => { 
@@ -317,19 +345,58 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
 
                 {activeTab === 'courts' && (
                     <div className="space-y-6 animate-in fade-in">
+                        {/* Aviso y selector de fraccionamiento */}
+                        <div className="bg-blue-500/10 border border-blue-500/25 p-5 rounded-2xl space-y-4">
+                            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                                <div className="flex items-start gap-3">
+                                    <div className="bg-blue-500/20 p-2.5 rounded-xl text-blue-400 shrink-0 mt-0.5">
+                                        <Clock size={20}/>
+                                    </div>
+                                    <div>
+                                        <h4 className="text-white font-bold text-sm uppercase tracking-wide">Fraccionamiento de Tarifa Base</h4>
+                                        <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                                            Usa <strong className="text-white">cada 30 min</strong> para cubrir sin errores tanto turnos de <strong className="text-white">1 hora (2 bloques)</strong> como de <strong className="text-white">1h 30m (3 bloques)</strong>. Actualmente cada precio cargado equivale a <strong className="text-blue-300">{priceUnit} minutos</strong>.
+                                        </p>
+                                    </div>
+                                </div>
+                                <div className="grid grid-cols-3 gap-2 shrink-0">
+                                    {([
+                                        { unit: 30 as PriceUnitMinutes, title: '30 min', sub: 'Recomendado' },
+                                        { unit: 60 as PriceUnitMinutes, title: '60 min', sub: '1 hora' },
+                                        { unit: 90 as PriceUnitMinutes, title: '90 min', sub: '1h 30m' },
+                                    ]).map(opt => (
+                                        <button
+                                            key={opt.unit}
+                                            type="button"
+                                            onClick={() => handlePriceUnitChange(opt.unit)}
+                                            className={`px-3 py-2 rounded-xl border text-center transition-all ${priceUnit === opt.unit ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20' : 'bg-slate-900/70 border-white/10 text-slate-400 hover:text-white hover:bg-slate-800'}`}
+                                        >
+                                            <div className="text-xs font-black">{opt.title}</div>
+                                            <div className="text-[10px] opacity-80">{opt.sub}</div>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
                         <div className="flex gap-2">
                             <input type="text" value={newCourtName} onChange={e => setNewCourtName(e.target.value)} placeholder="Nombre nueva cancha..." className="flex-1 bg-slate-800 border border-white/10 rounded-xl px-4 text-white focus:ring-2 focus:ring-blue-500"/>
                             <button onClick={handleAddCourt} disabled={!newCourtName} className="bg-blue-600 hover:bg-blue-500 text-white px-6 rounded-xl font-bold flex items-center gap-2"><Plus size={18}/> Crear</button>
                         </div>
                         <div className="grid gap-4">
-                            {courts.map(c => (
+                            {courts.map(c => {
+                                const price60 = calculateCourtPrice(c.basePrice, 60, priceUnit);
+                                const price90 = calculateCourtPrice(c.basePrice, 90, priceUnit);
+                                return (
                                 <div key={c.id} className="bg-slate-800/50 p-4 rounded-xl border border-white/5 flex flex-col md:flex-row items-center gap-4 hover:border-white/20 transition-all">
                                     <div className={`w-2 h-full min-h-[50px] rounded-full ${c.status === 'AVAILABLE' ? 'bg-green-500' : 'bg-yellow-500'}`}></div>
                                     <div className="flex-1 w-full text-center md:text-left">
                                         <h4 className="font-bold text-white text-lg">{c.name}</h4>
                                         <div className="flex flex-wrap gap-2 justify-center md:justify-start mt-1 text-xs">
                                             <span className="bg-white/10 px-2 py-0.5 rounded text-slate-300">{c.type === 'Indoor' ? 'Techada' : 'Descubierta'}</span>
-                                            <span className="text-green-400 font-mono border border-green-500/30 px-2 py-0.5 rounded bg-green-500/10">${c.basePrice}</span>
+                                            <span className="text-green-400 font-mono border border-green-500/30 px-2 py-0.5 rounded bg-green-500/10">${c.basePrice.toLocaleString()} / {priceUnit}m</span>
+                                            <span className="text-slate-300 font-mono border border-white/10 px-2 py-0.5 rounded bg-slate-900/60">1h: ${price60.toLocaleString()}</span>
+                                            <span className="text-slate-300 font-mono border border-white/10 px-2 py-0.5 rounded bg-slate-900/60">1h30: ${price90.toLocaleString()}</span>
                                         </div>
                                     </div>
                                     <div className="flex gap-2">
@@ -338,7 +405,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
                                         <button onClick={() => handleDeleteCourt(c.id)} className="p-2 bg-red-500/10 text-red-400 rounded-lg hover:bg-red-500/20"><Trash2 size={18}/></button>
                                     </div>
                                 </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     </div>
                 )}
@@ -460,16 +528,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
                             <div className="flex items-center justify-between">
                                 <div>
                                     <h4 className="text-white font-bold text-lg">Promo "Turno Largo" (2hs)</h4>
-                                    <p className="text-xs text-slate-400">Descuento automático al reservar 4 bloques.</p>
+                                    <p className="text-xs text-slate-400">Descuento automático al reservar 4 bloques consecutivos de 30 min (120 min).</p>
                                 </div>
                                 <button onClick={() => onUpdateConfig({...config, promoActive: !config.promoActive})} className={`w-12 h-6 rounded-full transition-colors relative ${config.promoActive ? 'bg-green-500' : 'bg-slate-700'}`}>
                                     <div className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-transform ${config.promoActive ? 'left-7' : 'left-1'}`}></div>
                                 </button>
                             </div>
+                            <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-3.5 flex items-start gap-2.5 text-xs text-amber-200">
+                                <AlertTriangle size={16} className="text-amber-400 shrink-0 mt-0.5"/>
+                                <span>
+                                    Aviso: Cuando está activa, reemplaza el cálculo normal de 2 horas (4 × 30 min) en la web pública. Verifica que el precio fijo sea menor al valor normal de 2 horas de tus canchas{courts.length > 0 ? ` (actualmente entre $${Math.min(...courts.map(c => calculateCourtPrice(c.basePrice, 120, priceUnit))).toLocaleString()} y $${Math.max(...courts.map(c => calculateCourtPrice(c.basePrice, 120, priceUnit))).toLocaleString()})` : ''}.
+                                </span>
+                            </div>
                             {config.promoActive && (
                                 <div className="space-y-4 pt-4 border-t border-white/5">
                                     <div>
-                                        <label className="text-xs text-slate-400 font-bold block mb-1">Precio Fijo</label>
+                                        <label className="text-xs text-slate-400 font-bold block mb-1">Precio Fijo (por 2 horas / 4 bloques)</label>
                                         <input type="number" value={config.promoPrice} onChange={e => onUpdateConfig({...config, promoPrice: parseFloat(e.target.value) || 0})} className="w-full bg-slate-900 border border-white/10 rounded-lg p-3 text-white font-bold text-lg"/>
                                     </div>
                                     <div>
@@ -573,11 +647,33 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
                     <div className="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-lg shadow-2xl p-6 max-h-[90vh] overflow-y-auto">
                         <h3 className="text-xl font-bold text-white mb-4">Editar {editingCourt.name}</h3>
                         <div className="space-y-4">
+                            <div className="bg-amber-500/10 border border-amber-500/25 rounded-xl p-3 flex items-start gap-2.5 text-xs text-amber-200">
+                                <AlertTriangle size={16} className="text-amber-400 shrink-0 mt-0.5"/>
+                                <span>
+                                    <strong className="text-white">Aviso al Administrador:</strong> Ingresá el valor correspondiente a <strong className="text-white">{priceUnit} minutos</strong>. El sistema multiplica proporcionalmente según los bloques de 30 min elegidos (1 hora o 1h 30m).
+                                </span>
+                            </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div><label className="text-xs text-slate-400 block mb-1">Nombre</label><input type="text" value={editingCourt.name} onChange={e => setEditingCourt({...editingCourt, name: e.target.value})} className="w-full bg-slate-800 border border-white/10 rounded-lg p-3 text-white"/></div>
                                 <div><label className="text-xs text-slate-400 block mb-1">Tipo</label><select value={editingCourt.type} onChange={e => setEditingCourt({...editingCourt, type: e.target.value as any})} className="w-full bg-slate-800 border border-white/10 rounded-lg p-3 text-white"><option value="Indoor">Techada</option><option value="Outdoor">Descubierta</option></select></div>
                             </div>
-                            <div><label className="text-xs text-slate-400 block mb-1">Precio Base (90 min)</label><input type="number" value={editingCourt.basePrice} onChange={e => setEditingCourt({...editingCourt, basePrice: parseFloat(e.target.value) || 0})} className="w-full bg-slate-800 border border-white/10 rounded-lg p-3 text-white font-mono font-bold"/></div>
+                            <div>
+                                <label className="text-xs text-slate-400 block mb-1">Precio Base (cada {priceUnit} min)</label>
+                                <input type="number" value={editingCourt.basePrice} onChange={e => setEditingCourt({...editingCourt, basePrice: parseFloat(e.target.value) || 0})} className="w-full bg-slate-800 border border-white/10 rounded-lg p-3 text-white font-mono font-bold"/>
+                                <div className="grid grid-cols-4 gap-2 mt-2 text-center">
+                                    {[
+                                        { label: '30 min', mins: 30 },
+                                        { label: '1 hora', mins: 60 },
+                                        { label: '1h 30m', mins: 90 },
+                                        { label: '2 horas', mins: 120 },
+                                    ].map(tier => (
+                                        <div key={tier.mins} className="bg-slate-800/70 border border-white/5 rounded-lg py-1.5 px-1">
+                                            <div className="text-[10px] text-slate-400 uppercase">{tier.label}</div>
+                                            <div className="text-xs font-mono font-bold text-green-400">${calculateCourtPrice(editingCourt.basePrice, tier.mins, priceUnit).toLocaleString()}</div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
 
                             <div className="bg-slate-800/40 p-4 rounded-xl border border-white/5 space-y-3">
                                 <div className="flex items-center justify-between">
@@ -585,9 +681,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
                                     <input type="checkbox" checked={!!editingCourt.isOffer1Active} onChange={e => setEditingCourt({...editingCourt, isOffer1Active: e.target.checked})} className="rounded"/>
                                 </div>
                                 {editingCourt.isOffer1Active && (
-                                    <div className="grid grid-cols-2 gap-3">
-                                        <input type="text" placeholder="Nombre (ej: Mañana)" value={editingCourt.offer1Label || ''} onChange={e => setEditingCourt({...editingCourt, offer1Label: e.target.value})} className="bg-slate-900 border border-white/10 rounded-lg p-2.5 text-white text-sm"/>
-                                        <input type="number" placeholder="Precio 90m" value={editingCourt.offer1Price || ''} onChange={e => setEditingCourt({...editingCourt, offer1Price: parseFloat(e.target.value) || 0})} className="bg-slate-900 border border-white/10 rounded-lg p-2.5 text-white text-sm font-mono"/>
+                                    <div className="space-y-2">
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <input type="text" placeholder="Nombre (ej: Mañana)" value={editingCourt.offer1Label || ''} onChange={e => setEditingCourt({...editingCourt, offer1Label: e.target.value})} className="bg-slate-900 border border-white/10 rounded-lg p-2.5 text-white text-sm"/>
+                                            <input type="number" placeholder={`Precio ${priceUnit}m`} value={editingCourt.offer1Price || ''} onChange={e => setEditingCourt({...editingCourt, offer1Price: parseFloat(e.target.value) || 0})} className="bg-slate-900 border border-white/10 rounded-lg p-2.5 text-white text-sm font-mono"/>
+                                        </div>
+                                        <p className="text-[11px] text-slate-400 font-mono">
+                                            1h: ${calculateCourtPrice(editingCourt.offer1Price || 0, 60, priceUnit).toLocaleString()} · 1h 30m: ${calculateCourtPrice(editingCourt.offer1Price || 0, 90, priceUnit).toLocaleString()}
+                                        </p>
                                     </div>
                                 )}
                             </div>
@@ -598,9 +699,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, courts, user
                                     <input type="checkbox" checked={!!editingCourt.isOffer2Active} onChange={e => setEditingCourt({...editingCourt, isOffer2Active: e.target.checked})} className="rounded"/>
                                 </div>
                                 {editingCourt.isOffer2Active && (
-                                    <div className="grid grid-cols-2 gap-3">
-                                        <input type="text" placeholder="Nombre (ej: Noche)" value={editingCourt.offer2Label || ''} onChange={e => setEditingCourt({...editingCourt, offer2Label: e.target.value})} className="bg-slate-900 border border-white/10 rounded-lg p-2.5 text-white text-sm"/>
-                                        <input type="number" placeholder="Precio 90m" value={editingCourt.offer2Price || ''} onChange={e => setEditingCourt({...editingCourt, offer2Price: parseFloat(e.target.value) || 0})} className="bg-slate-900 border border-white/10 rounded-lg p-2.5 text-white text-sm font-mono"/>
+                                    <div className="space-y-2">
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <input type="text" placeholder="Nombre (ej: Noche)" value={editingCourt.offer2Label || ''} onChange={e => setEditingCourt({...editingCourt, offer2Label: e.target.value})} className="bg-slate-900 border border-white/10 rounded-lg p-2.5 text-white text-sm"/>
+                                            <input type="number" placeholder={`Precio ${priceUnit}m`} value={editingCourt.offer2Price || ''} onChange={e => setEditingCourt({...editingCourt, offer2Price: parseFloat(e.target.value) || 0})} className="bg-slate-900 border border-white/10 rounded-lg p-2.5 text-white text-sm font-mono"/>
+                                        </div>
+                                        <p className="text-[11px] text-slate-400 font-mono">
+                                            1h: ${calculateCourtPrice(editingCourt.offer2Price || 0, 60, priceUnit).toLocaleString()} · 1h 30m: ${calculateCourtPrice(editingCourt.offer2Price || 0, 90, priceUnit).toLocaleString()}
+                                        </p>
                                     </div>
                                 )}
                             </div>

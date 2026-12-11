@@ -30,6 +30,7 @@ import { COLOR_THEMES } from '../constants';
 import { getArgentinaTodayStr, getArgentinaNow, addDaysToDateStr, isSafeHttpUrl } from '../utils/date';
 import { hasBookingConflict } from '../services/firestore';
 import { useDialog } from './DialogProvider';
+import { getPriceUnitMinutes, calculateCourtPrice, formatDurationLabel } from '../utils/pricing';
 
 interface PublicBookingViewProps {
   config: ClubConfig;
@@ -178,8 +179,9 @@ export const PublicBookingView: React.FC<PublicBookingViewProps> = ({ config, co
       return true;
   }, [selectedSlotIds, generatedSlots, config.promoActive]);
 
+  const priceUnit = getPriceUnitMinutes(config);
   const totalDurationMinutes = selectedSlotIds.length * 30;
-  const calcCourtPrice = (court?: Court) => court ? Math.round((court.basePrice / 90) * totalDurationMinutes) : 0;
+  const calcCourtPrice = (court?: Court) => court ? calculateCourtPrice(court.basePrice, totalDurationMinutes, priceUnit) : 0;
   const totalPrice = isPromoEligible ? config.promoPrice : selectedCourtId ? calcCourtPrice(courts.find(c => c.id === selectedCourtId)) : 0;
 
   const handleConfirmBooking = async () => {
@@ -423,7 +425,14 @@ export const PublicBookingView: React.FC<PublicBookingViewProps> = ({ config, co
                             <div className="animate-in fade-in slide-in-from-right-16 duration-500">
                                 <div className="mb-8 border-b border-white/5 pb-6">
                                     <h2 className="text-4xl sm:text-5xl md:text-6xl font-black text-white tracking-tighter uppercase italic leading-[0.9] break-words">Elegí tu <span className="text-blue-500">Tiempo</span></h2>
-                                    <p className="text-slate-400 font-bold uppercase tracking-widest text-[10px] mt-3 border-l-2 border-blue-500 pl-3">Paso 2: Marcá los bloques de 30m</p>
+                                    <p className="text-slate-400 font-bold uppercase tracking-widest text-[10px] mt-3 border-l-2 border-blue-500 pl-3">
+                                        Paso 2: Marcá bloques de 30 min (2 bloques = 1 hora · 3 bloques = 1h 30m)
+                                    </p>
+                                    {selectedSlotIds.length > 0 && (
+                                        <p className="text-xs font-bold text-blue-300 mt-3">
+                                            Duración elegida: {selectedSlotIds.length} bloque(s) · {formatDurationLabel(totalDurationMinutes)}
+                                        </p>
+                                    )}
                                 </div>
 
                                 <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3 sm:gap-4 mb-10">
@@ -491,7 +500,10 @@ export const PublicBookingView: React.FC<PublicBookingViewProps> = ({ config, co
                                                 </div>
                                                 
                                                 <div className="flex items-center gap-4 z-20 shrink-0">
-                                                    <span className="text-lg sm:text-xl font-black text-green-400 font-mono tracking-tighter">${calcCourtPrice(court).toLocaleString()}</span>
+                                                    <div className="text-right">
+                                                        <span className="text-lg sm:text-xl font-black text-green-400 font-mono tracking-tighter block">${calcCourtPrice(court).toLocaleString()}</span>
+                                                        <span className="text-[10px] text-slate-400 font-bold uppercase">{formatDurationLabel(totalDurationMinutes)}</span>
+                                                    </div>
                                                     {selectedCourtId === court.id ? (
                                                         <div className="bg-blue-500 text-white p-2 sm:p-3 rounded-xl shadow-md animate-in zoom-in">
                                                             <Check size={20} strokeWidth={3}/>

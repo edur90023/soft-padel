@@ -50,6 +50,7 @@ const deserializeConfig = (data: any): ClubConfig => {
         config.schedule = scheduleArray;
     }
     if (config.mpAlias === undefined || config.mpAlias === null) config.mpAlias = INITIAL_CONFIG.mpAlias || '';
+    if (!config.priceUnitMinutes) config.priceUnitMinutes = 90;
     if (!config.gallery) config.gallery = [];
     if (!config.tournamentRanking) config.tournamentRanking = [];
     return config;

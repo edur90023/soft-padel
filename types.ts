@@ -64,6 +64,7 @@ export interface ClubConfig {
   logoUrl?: string;
   schedule: boolean[][];
   slotDuration: number;
+  priceUnitMinutes?: 30 | 60 | 90;
   courtColorTheme: 'blue' | 'green' | 'red' | 'yellow';
   ownerPhone: string;
   bookingBackgroundImage?: string;
